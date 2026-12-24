@@ -1,0 +1,13 @@
+﻿Bot_1,Bot_2,Daily_Corr,Muc_Canh_Bao
+"A_V85_XAU_03 (XAUUSD H1, Magic 85103)","B_V8_F06 (XAUUSD H1, Magic 81006)",0.994,TRÙNG HỆT (>0.95) - CẤM CHẠY CHUNG
+"A_V85_EUR_01 (EURUSD H1, Magic 85301)","B_V8_F11 (EURUSD H1, Magic 83001)",0.988,TRÙNG HỆT (>0.95) - CẤM CHẠY CHUNG
+"A_V85_XAU_04 (XAUUSD M5, Magic 85104)","B_V8_F03 (XAUUSD M5, Magic 81003)",0.962,TRÙNG HỆT (>0.95) - CẤM CHẠY CHUNG
+"A_V85_XAU_05 (XAUUSD M30, Magic 85105)","B_V8_F10 (XAUUSD M30, Magic 81010)",0.707,TƯƠNG QUAN CAO (0.60-0.90)
+"A_V85_XAU_02 (XAUUSD M10, Magic 85102)","B_V8_F05 (XAUUSD M10, Magic 81005)",0.652,TƯƠNG QUAN CAO (0.60-0.90)
+"A_V85_XAU_05 (XAUUSD M30, Magic 85105)","B_V8_F08 (XAUUSD M15, Magic 81008)",0.59,Tương quan trung bình (0.45-0.60)
+"B_V8_F01 (XAUUSD H1, Magic 81001)","B_V8_F07 (XAUUSD H1, Magic 81007)",0.558,Tương quan trung bình (0.45-0.60)
+"A_V85_XAU_04 (XAUUSD M5, Magic 85104)","B_V8_F10 (XAUUSD M30, Magic 81010)",0.548,Tương quan trung bình (0.45-0.60)
+"B_V8_F03 (XAUUSD M5, Magic 81003)","B_V8_F10 (XAUUSD M30, Magic 81010)",0.53,Tương quan trung bình (0.45-0.60)
+"B_V8_F08 (XAUUSD M15, Magic 81008)","B_V8_F10 (XAUUSD M30, Magic 81010)",0.51,Tương quan trung bình (0.45-0.60)
+"A_V85_XAU_04 (XAUUSD M5, Magic 85104)","A_V85_XAU_05 (XAUUSD M30, Magic 85105)",0.501,Tương quan trung bình (0.45-0.60)
+"A_V85_XAU_05 (XAUUSD M30, Magic 85105)","B_V8_F03 (XAUUSD M5, Magic 81003)",0.477,Tương quan trung bình (0.45-0.60)

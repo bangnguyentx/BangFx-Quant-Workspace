@@ -1,0 +1,165 @@
+[
+  {
+    "id": "useD1Macro",
+    "name": "Bật Lọc D1 Macro Trend (EMA10/20)",
+    "type": "bool",
+    "defval": true
+  },
+  {
+    "id": "useH1Bias",
+    "name": "Bật Lọc H1 Trend Bias (EMA20/50)",
+    "type": "bool",
+    "defval": false
+  },
+  {
+    "id": "enableAdrGuard",
+    "name": "Bật Khóa Kiệt Sức Ngày (ADR14 > 1.35x)",
+    "type": "bool",
+    "defval": true
+  },
+  {
+    "id": "maxAdrUsed",
+    "name": "↳ Ngưỡng ADR14 Tối Đa",
+    "type": "float",
+    "defval": 1.35,
+    "min": 0.8,
+    "max": 3.0,
+    "step": 0.05
+  },
+  {
+    "id": "enableVolGuard",
+    "name": "Bật Khóa Biến Động Sốc (VolRatio / Spike)",
+    "type": "bool",
+    "defval": true
+  },
+  {
+    "id": "maxBarSpike",
+    "name": "↳ Độ Dài Nến Tối Đa (x ATR14)",
+    "type": "float",
+    "defval": 2.5,
+    "min": 1.5,
+    "max": 5.0,
+    "step": 0.1
+  },
+  {
+    "id": "exitMode",
+    "name": "Chế Độ Thoát Lệnh",
+    "type": "select",
+    "options": [
+      "Chandelier 2.5x 15R",
+      "Chandelier 2.0x 15R",
+      "Partial 50% + Chand 15R",
+      "Auto BE 1:3.5",
+      "Auto BE 1:2.5"
+    ],
+    "defval": "Chandelier 2.0x 15R"
+  },
+  {
+    "id": "slAtrPad",
+    "name": "Đệm SL Sau Râu (x ATR14)",
+    "type": "float",
+    "defval": 0.35,
+    "min": 0.1,
+    "max": 1.5,
+    "step": 0.05
+  },
+  {
+    "id": "minSlAtr",
+    "name": "Sàn SL Tối Thiểu (x ATR14)",
+    "type": "float",
+    "defval": 0.75,
+    "min": 0.3,
+    "max": 2.0,
+    "step": 0.05
+  },
+  {
+    "id": "spreadUnits",
+    "name": "Spread Giả Lập (pt)",
+    "type": "float",
+    "defval": 1.8,
+    "min": 0.0,
+    "max": 20.0,
+    "step": 0.05
+  },
+  {
+    "id": "accountSize",
+    "name": "Vốn Tài Khoản ($)",
+    "type": "float",
+    "defval": 10000,
+    "min": 100,
+    "max": 1000000,
+    "step": 100
+  },
+  {
+    "id": "riskPct",
+    "name": "Risk Mỗi Lệnh (%)",
+    "type": "float",
+    "defval": 0.5,
+    "min": 0.1,
+    "max": 5.0,
+    "step": 0.05
+  },
+  {
+    "id": "showVwap",
+    "name": "Hiện Đường Daily UTC VWAP",
+    "type": "bool",
+    "defval": true
+  },
+  {
+    "id": "showRrBoxes",
+    "name": "Hiện Hộp R:R Trên Biểu Đồ",
+    "type": "bool",
+    "defval": true
+  },
+  {
+    "id": "showDashboard",
+    "name": "Hiện Quant Backtest Dashboard",
+    "type": "bool",
+    "defval": true
+  },
+  {
+    "id": "usePa8Vwap",
+    "name": "PA8. Daily UTC VWAP Bounce (H1)",
+    "type": "bool",
+    "defval": true
+  },
+  {
+    "id": "usePa10Nr7",
+    "name": "PA10. NR7 Volatility Coil (M10)",
+    "type": "bool",
+    "defval": true
+  },
+  {
+    "id": "useV4Absorb",
+    "name": "V4. M1-Delta Absorption Pullback (M15)",
+    "type": "bool",
+    "defval": true
+  },
+  {
+    "id": "usePa9R12",
+    "name": "PA9. Session R12 Breakout (M30)",
+    "type": "bool",
+    "defval": true
+  },
+  {
+    "id": "bullColor",
+    "name": "Màu Buy / Lãi",
+    "type": "color",
+    "defval": "#00e676",
+    "tab": "style"
+  },
+  {
+    "id": "bearColor",
+    "name": "Màu Sell / Lỗ",
+    "type": "color",
+    "defval": "#ff5252",
+    "tab": "style"
+  },
+  {
+    "id": "vwapColor",
+    "name": "Màu Daily VWAP",
+    "type": "color",
+    "defval": "#ffd600",
+    "tab": "style"
+  }
+]

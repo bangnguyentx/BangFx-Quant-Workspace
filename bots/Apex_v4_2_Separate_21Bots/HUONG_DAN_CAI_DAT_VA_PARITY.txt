@@ -1,0 +1,49 @@
+﻿HUONG DAN CAI DAT & VAN HANH BO 21 BOT RIENG BIET — ICT x MSNR APEX v4.2 PARITY SUITE
+=========================================================================================
+
+1. CAU TRUC THU MUC (CHIA SAN CHO 2 TAI KHOAN MT5):
+   - 01_Account1_Solo_Bots/  (11 file .mq5 — Gan tren Tai khoan 1 chuyen chay Setup doc lap)
+       + XAUUSD_M15/         : #21 Unicorn, #23 CISD+FVG, #26 FVG+CE50, #15 Swp+Eng (Risk 0.30%)
+       + XAUUSD_H1/          : #09 BOS+OBFVG (1%), #08 BOS+Maru (1%), #02 BOS+Pin (1%), #14 TurtleSoup (1%), #20 SilverBullet (2%)
+       + XAUUSD_M30_Extra/   : #08 BOS+Maru (GOLD), #15 Swp+Eng (GOLD)
+   - 02_Account2_Combo_Bots/ (10 file .mq5 — Gan tren Tai khoan 2 chuyen chay Combo)
+       + XAUUSD_M15/         : Combo #1 [21-26], Combo #2 [21-24-26], Combo #4 [15-26]
+       + XAUUSD_H1/          : Du 5 Combo Vua #1..#5
+       + M30_Extra/          : XAUUSD M30 Combo #1 [20-24-29] (GOLD), EURUSD M30 Combo #1 [22-27] (GOLD)
+   - DanhSach_21_Bot_MagicNumber.csv : Bang tra cuu MagicNumber, Risk %, Exit/RR va Bo loc goi y.
+
+2. CAI DAT & BIEN DICH TRONG MT5:
+   Buoc 1: Giai nen file .zip.
+   Buoc 2: Trong MT5 -> File -> Open Data Folder -> MQL5 -> Experts -> Tao thu muc con "ApexV4_21Bots" va copy cac file .mq5 vao.
+   Buoc 3: Mo MetaEditor (F4) -> Mo tung file (hoac bam Compile toan bo thu muc) -> Bam F7 (Compile) -> Dam bao 0 errors.
+
+3. CHUC NANG QUAN TRI VON & CAP VON RIENG (MUC 2 TRONG INPUTS):
+   - Mac dinh InpUseCustomCapital = false: Bot tinh lot truc tiep tren Equity/Balance thuc te cua tai khoan.
+   - Khi can chia von tren 1 tai khoan lon (vd TK $10,000 hoac $100,000):
+       + Bat InpUseCustomCapital = true.
+       + Chon ALLOC_FIXED_USD: Dien so USD cap cho rieng bot do vao InpAllocatedCapUSD (vd: 2000 cho TK 10k, hoac 20000 cho TK 100k).
+       + Hoac chon ALLOC_PCT_OF_ACCOUNT: Dien % (vd: 20.0% -> TK 10k tu ra $2,000, TK 100k tu ra $20,000).
+       + InpMaxAllocatedUSD: Khoa tran von tinh lot toi da (0 = khong gioi han).
+       + InpDdOnAllocatedCap: Chon false (tinh % MaxDD tren toan TK) hoac true (tinh % MaxDD tren rieng phan von cap cho bot).
+
+4. BO LOC ANH 2 (PHIEN NY / THU T2-T6 / BUY-SELL / CHUOI THUA):
+   - Mac dinh toan bo Phien, Thu, BUY/SELL deu dang BAT (true) de khop 100% bao cao backtest goc.
+   - Muon tu dong loc theo dung thong ke am/duong trong bao cao: bat InpUseReportFilterPreset = true.
+   - Hoac tat/bat thu cong tung o: Asia, London, NY AM, NY PM, Off, T2..T6, BUY, SELL, MaxLossStreak.
+
+5. BAO VE NHIEU BOT CHAY SONG SONG TREN CUNG 1 TAI KHOAN (MUC 5 TRONG INPUTS):
+   - Khi test 1 bot don trong Strategy Tester: Giu mac dinh InpEnablePortfolioGuard = false.
+   - Khi gan nhieu bot cung luc len TK 1 (SOLO_ACC) hoac TK 2 (COMBO_ACC):
+       + Bat InpEnablePortfolioGuard = true.
+       + Chinh InpPortfolioMaxTradesSym (vd 2-3 lenh) va InpPortfolioMaxRiskPct (vd 2.5%).
+       + InpPortfolioBlockSameBar = true giup ngan 2 bot vao cung chieu tren cung 1 cay nen dong cua.
+
+6. QUY TRINH KIEM CHUNG PARITY 3 BUOC (CHUAN MQL5-PARITY-BRIDGE):
+   Buoc 1 (Logic Parity Check):
+       Trong MT5 Strategy Tester, bat InpParityCheckMode = true, InpExportParityCsv = true, chinh InpManualBrokerGmt theo mui gio san (vd 2 hoac 3).
+       Chay cung khoang thoi gian voi bao cao Python -> Doi chieu 20-30 lenh cuoi trong MQL5/Files/<Bot>_ParityLog.csv voi manual_trade_log.csv.
+   Buoc 2 (Real-Tick Reality Check):
+       Tat InpParityCheckMode = false va InpExportParityCsv = false.
+       Chay Strategy Tester o che do "Every tick based on real ticks" + "Random delay".
+   Buoc 3 (Ground Truth Rule):
+       Lay ket qua Real-Tick tren dung san MT5 cua ban (co Spread tha noi, Commission, Swap, Slippage) lam chuan cuoi cung truoc khi chay Demo / Thi Quy.

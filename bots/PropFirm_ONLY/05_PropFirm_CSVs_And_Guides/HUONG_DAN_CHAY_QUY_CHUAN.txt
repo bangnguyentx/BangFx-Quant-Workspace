@@ -1,0 +1,35 @@
+﻿HUONG DAN SU DUNG BO CHUYEN BIET CHI TRADE QUY (PROP FIRM ONLY ALL-IN-ONE SUITE)
+=================================================================================
+
+1. DA LOC SACH 100% CHI GIU BOT TRADE QUY:
+   - Da LOAI BO HOAN TOAN toan bo bot Trade Tu Do / Personal / Turbo / HighFreq,
+     ban cu chua co Toxic Guard (UltraAlpha, SmartGuarded chua tach), TheFreeChart JS va bo Collector.
+   - Toan bo 34 bot doc lap + 4 bot Master ben trong deu co MAGIC NUMBER RIENG BIET (khong bao gio trung nhau).
+
+2. MO BAO CAO SO SANH TUONG TAC TRUOC KHI CHON BOT:
+   - Mo file `00_PROP_FIRM_DASHBOARD_REPORT.html` bang trinh duyet (dien thoai hoac may tinh).
+   - Bam cac nut sap xep 1 cham de xem ngay:
+     + Pass Nhanh Nhat (Trung vi ngay dat +10% FTMO)
+     + Pass Nhieu Lan Nhat (So lan pass +10% & Full 2-Step +10%/+5% lien tiep trong 1 nam)
+     + An Toan Nhat (MaxDD, WorstDay, MC 1000 Ruin %)
+     + Loc rieng 30 bot KHONG trung lap.
+
+3. CHON 1 TRONG 3 CACH CAI LEN MT5 (KHONG CHAY TRUNG BOT):
+   - CACH 1 (NGON NHAT - PASS NHANH & NHIEU LAN NHAT):
+     Copy 16 file trong `01_ALLSTAR_DEDUP_RECOMMENDED/A_Fastest_Pass_16Bots_AllStar_R0.25/`
+     (Da chinh san Risk mac dinh = 0.25%/bot -> 20 lan Pass +10% / 13 lan Full 2-Step, Trung vi 16 ngay, MaxDD -4.02%, Ruin 0.00%).
+     * Khi da len TK Live Funded: ha Risk moi bot tu 0.25% xuong 0.18% -> MaxDD chi con -2.91%!
+   - CACH 2 (GON NHE CHO VPS 2GB RAM - CHI 6 CHART):
+     Copy 6 file trong `01_ALLSTAR_DEDUP_RECOMMENDED/B_Compact_6Bot_Sniper_2GB_VPS/`
+     (Da chinh san Risk -> PF 2.64, OOS 2.77, 13 lan Pass +10%, Trung vi 22 ngay, MaxDD -3.51%, Ruin 0.00%).
+   - CACH 3 (SIEU GON - CHI 3 CHART MASTER):
+     Copy 3 file Master trong `02_Family_A_Apex_v8_5_PropElite/Master_3Charts_All8Setups/`
+     (12 lan Pass +10%, MaxDD -4.19%, Ruin 0.00%).
+
+4. CANH BAO QUAN TRONG CHO TAI KHOAN QUY:
+   - TUYET DOI KHONG chay cung luc cac cap bot trung >95% (xem muc 3 trong HTML hoac Cross_Suite_Duplicate_Warning.csv):
+     * A_V85_XAU_03 (85103) <-> B_V8_F06 (81006) : Trung 99.4%
+     * A_V85_EUR_01 (85301) <-> B_V8_F11 (83001) : Trung 98.8%
+     * A_V85_XAU_04 (85104) <-> B_V8_F03 (81003) : Trung 96.2%
+   - Tai khoan Quy bat buoc dung VPS IP RIENG (Dedicated IP), khong dung VPS NAT dung chung IP.
+   - Tren MT5 Live: Tools -> Options -> Charts -> Max bars in chart: 5000 (de giam RAM).

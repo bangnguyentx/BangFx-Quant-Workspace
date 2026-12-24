@@ -1,0 +1,17 @@
+# Heavy 12M/13M Market Candle Data (Upload via Antigravity '+' -> Files or place locally)
+data/csv_12m/*.csv
+data/*.zip
+*.csv.gz
+
+# Backtest Outputs & Temporary Artifacts
+output_results/
+_selftest_out/
+*.log
+
+# Python / OS / IDE
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.DS_Store
+Thumbs.db
