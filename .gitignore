@@ -1,7 +1,6 @@
 # Heavy 12M/13M Market Candle Data (Upload via Antigravity '+' -> Files or place locally)
 data/csv_12m/*.csv
 data/*.zip
-*.csv.gz
 
 # Backtest Outputs & Temporary Artifacts
 output_results/
