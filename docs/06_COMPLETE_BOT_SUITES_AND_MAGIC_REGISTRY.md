@@ -1,14 +1,54 @@
 # 06. SỔ CÁI TOÀN BỘ BOT, MAGIC NUMBER & CẢNH BÁO TRÙNG LỆNH
 
 Tài liệu tra cứu chính xác 100% toàn bộ các bot đang có sẵn trong thư mục `bots/` của workspace này.
-> **Quy tắc cấp Magic Number mới (Cập nhật V6 — 2026-12-24):**
+> **Quy tắc cấp Magic Number mới (Cập nhật V7 — 2026-12-24):**
 > - Bot thế hệ cũ (v4.2 / v8 / v8.5 / Master MM): `261515–273091` và `81001–91014`.
-> - **Bộ V6 Zero-Leak Parity 1:1 (Đã kiểm định 6 bài test tử thần):** `92001–92010` (`bots/V6_Upgraded_And_NewAlpha_92001/` & `V6_PropFirm_ZeroLeak_Suite_MT5.zip`).
-> - Mọi bot **tạo mới tiếp theo trong Antigravity** bắt đầu cấp từ **`92011` trở lên** để bảo đảm 0% trùng lặp.
+> - **Bộ V6 Zero-Leak Parity 1:1:** `92001–92010` (`bots/V6_Upgraded_And_NewAlpha_92001/` & `V6_PropFirm_ZeroLeak_Suite_MT5.zip`).
+> - **Bộ V7 All-Weather Smooth & Martin Luk Convexity Parity 1:1:** `92011–92022` (`bots/V7_AllWeather_And_Convexity_92011/` & `V7_AllWeather_And_Convexity_MT5.zip`).
+> - Mọi bot **tạo mới tiếp theo trong Antigravity** bắt đầu cấp từ **`92023` trở lên** để bảo đảm 0% trùng lặp.
 
 ---
 
-## 0. BỘ V6 ZERO-LEAK PARITY 1:1 (KHUYẾN NGHỊ CHÍNH THỨC — MAGIC `92001` – `92010`)
+## 0A. BỘ V7 ALL-WEATHER & MARTIN LUK CONVEXITY PARITY 1:1 (MAGIC `92011` – `92022`)
+
+> **Nguồn kiểm định:** Chiến dịch R&D đa trường phái (`6,870+` cấu hình M1-Exact trên 40 file Pure UTC Vantage Markets `data/csv_12m/*.csv.gz`, 1.96M nến M1; Warmup `2025-11-07 -> 2025-12-07` loại hoàn toàn; IS 6M `12/2025–06/2026`; OOS 6M `06/2026–12/2026`; chọn Exit & Auto-OFF **thuần 100% In-Sample**, 0% OOS-Leak). Tích hợp AMT Volume Profile (`POC/VAH/VAL`), `VWAP ± σ`, Wyckoff Spring + M1 Absorption, Elliott Wave-3, Orderflow M1-Delta/MSNR OCL, Martin Luk VCP Tight-Coil & Donchian20 Squeeze. **66/66 cặp tương quan nội bộ `< 0.45`**; **12/12 file `.mq5` PASS Static Parity Audit (0 `iATR()`)**.
+
+### 0A.1. Sổ Cái 12 Bot V7 Parity 1:1 (`bots/V7_AllWeather_And_Convexity_92011/`)
+
+| Magic | Bot ID | Nhánh | Cặp / TF | Setup & Trường Phái | Exit Mode | Solo Risk | Lệnh | True WR / Payoff (MaxW) | PF (IS / OOS) | Stress 1.5x / ±15% | exTop2 / OOSx1 | Net 12M | MaxDD / Calmar / R² | Xanh | MC Ruin | Corr V6 (Avg / Port) | File `.mq5` |
+| :---: | :---: | :---: | :---: | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
+| `92011` | `V7_A1` | **A • Smooth Prop** | **XAUUSD M10** | `OF_04_MSNR_FreshOCL_Absorb` *(MSNR OCL + M1-Delta)* | `TRAIL_EMA20_10R` | 0.35% | 209 | 33.5% / 2.99x (+10R) | **2.04** (2.31/1.86) | 1.86 / 1.72 | 1.85 / 1.66 | **+45.0%** | -3.07% / **14.7** / 94.9% | 8/12 | 0.4% | +0.085 / +0.285 | `V7_A1_M92011_XAUUSD_M10_OF_04_MSNR_FreshOCL_Absorb_TRAIL_EMA20_10R.mq5` |
+| `92012` | `V7_A2` | **A • Smooth Prop** | **NAS100 M30** | `W2_ML07_Donchian20_Squeeze` *(VCP Squeeze + M1-Delta)* | `TRAIL_EMA20_10R` | 0.50% | 61 | 31.1% / 3.94x (+10R) | **2.70** (2.52/**2.91**) | 2.40 / 2.35 | 1.99 / 2.04 | **+26.0%** | -3.46% / 7.5 / 91.7% | 9/12 | 0.2% | **-0.043 / -0.035** | `V7_A2_M92012_NAS100_M30_ML07_Donchian20_Squeeze_TRAIL_EMA20_10R.mq5` |
+| `92013` | `V7_A3` | **A • Smooth Prop** | **NAS100 M15** | `EW_01_Wave3_Breakout_M1` *(Elliott Wave-3 + M1-Delta)* | `AUTOBE_3.0R` | 0.60% | 64 | 35.9% / 2.98x (+3R) | **2.09** (2.12/2.06) | 2.03 / 2.13 | 1.91 / 1.85 | **+23.7%** | **-2.39%** / 9.9 / 94.8% | **10/12** | 0.2% | +0.016 / +0.137 | `V7_A3_M92013_NAS100_M15_EW_01_Wave3_Breakout_M1_AUTOBE_3.0R.mq5` |
+| `92014` | `V7_A4` | **A • Smooth Prop** | **XAUUSD M15** | `ML_04_InsideBar_DoubleCoil` *(Double Coil + M1-Delta)* | `TRAIL_EMA20_10R` | 0.30% | 86 | 37.2% / 3.25x (+10R) | **2.69** (2.94/2.49) | 2.36 / 1.75 | 2.18 / 2.06 | **+21.6%** | -3.52% / 6.1 / 89.3% | 9/12 | **0.0%** | +0.053 / +0.237 | `V7_A4_M92014_XAUUSD_M15_ML_04_InsideBar_DoubleCoil_TRAIL_EMA20_10R.mq5` |
+| `92015` | `V7_A5` | **A • Smooth Prop** | **GBPUSD M30** | `EW_01_Wave3_Breakout_M1` *(Elliott Wave-3 FX)* | `CHAND_30_15R` | 0.90% | 32 | 37.5% / 2.02x (+6.5R) | **2.71** (3.18/2.34) | 2.07 / **2.84** | 1.51 / 1.56 | **+15.0%** | -2.74% / 5.5 / 80.8% | 7/12 | 0.3% | **+0.009 / +0.090** | `V7_A5_M92015_GBPUSD_M30_EW_01_Wave3_Breakout_M1_CHAND_30_15R.mq5` |
+| `92016` | `V7_A6` | **A • Smooth Prop** | **XAUUSD M10** | `AMT_04_VWAP_Sigma_Snap` *(AMT VWAP ± σ + M1-Delta)* | `CHAND_30_15R` | 0.20% | **438** | 34.2% / 1.98x (+15R) | **1.49** (1.66/1.37) | 1.49 / 1.50 | 1.36 / 1.24 | **+21.8%** | **-2.07%** / 10.6 / **98.1%** | **12/12** | **0.0%** | +0.127 / +0.406 | `V7_A6_M92016_XAUUSD_M10_AMT_04_VWAP_Sigma_Snap_CHAND_30_15R.mq5` |
+| `92017` | `V7_B1` | **B • Martin Luk 8R** | **XAUUSD M5** | `WK_01_Spring_M1Absorb` *(Wyckoff Spring + M1 Absorb)* | `ML_FIXED_8R` | 0.45% | 130 | **23.8% / 7.76x** (+8R) | **2.43** (3.17/1.79) | 2.25 / 1.82 | **2.27 / 1.64** | **+86.5%** | -6.18% / 14.0 / 93.9% | 8/12 | 5.4% | **+0.026 / +0.123** | `V7_B1_M92017_XAUUSD_M5_WK_01_Spring_M1Absorb_ML_FIXED_8R.mq5` |
+| `92018` | `V7_B2` | **B • Uncapped 16R** | **XAUUSD M10** | `W2_OF05_M1Delta_CoilSurge` *(Orderflow Coil Runner)* | `ML_EMA20_25R` | 0.55% | 31 | 48.4% / **4.34x (+16.3R)** | **4.07** (5.26/2.54) | **4.04** / 2.11 | **2.49 / 1.80** | **+30.0%** | **-1.65% / 18.2** / 92.9% | 9/12 | **0.0%** | +0.102 / +0.424 | `V7_B2_M92018_XAUUSD_M10_OF05_M1Delta_CoilSurge_ML_EMA20_25R.mq5` |
+| `92019` | `V7_B3` | **B • Martin Luk 8R** | **NAS100 M15** | `AMT_02_VAH_VAL_Break_Accept` *(AMT Volume Profile)* | `ML_FIXED_8R` | 0.55% | 45 | **26.7% / 7.06x** (+8R) | **2.57** (3.51/1.68) | 2.56 / 1.44 | **2.08** / 1.21 | **+31.6%** | -4.33% / 7.3 / 85.9% | 7/12 | 3.2% | **-0.041 / -0.004** | `V7_B3_M92019_NAS100_M15_AMT_02_VAH_VAL_Break_Accept_ML_FIXED_8R.mq5` |
+| `92020` | `V7_B4` | **B • Martin Luk 8R** | **XAUUSD M5** | `W2_AMT07_LondonBreak_POC` *(AMT Prev-Day POC Drive)* | `ML_FIXED_8R` | 0.65% | 36 | **22.2% / 7.92x** (+8R) | **2.26** (2.88/1.86) | 2.26 / 1.69 | 1.70 / 1.40 | **+24.8%** | -3.87% / 6.4 / 90.9% | 6/12 | 9.9% | **-0.029 / +0.037** | `V7_B4_M92020_XAUUSD_M5_AMT07_LondonBreak_POC_ML_FIXED_8R.mq5` |
+| `92021` | `V7_B5` | **B • Martin Luk 8R** | **NAS100 M10** | `ML_05_Sweep_MicroOB_Sniper` *(SMC Sweep Micro-OB)* | `ML_FIXED_8R` | 0.40% | 47 | **27.7% / 7.93x** (+8R) | **3.03** (3.96/1.99) | **3.13 / 2.92** | **2.57** / 1.49 | **+31.2%** | -5.49% / 5.7 / 83.5% | 6/12 | 0.1% | +0.022 / +0.165 | `V7_B5_M92021_NAS100_M10_ML_05_Sweep_MicroOB_Sniper_ML_FIXED_8R.mq5` |
+| `92022` | `V7_B6` | **B • Martin Luk 8R** | **EURUSD M15** | `FX_01_London_R12_DeltaBreak` *(FX Session R12 + Delta)* | `ML_FIXED_8R` | 0.45% | 97 | **23.7% / 5.39x** (+8R) | **1.68** (1.47/**1.94**) | 1.63 / 1.45 | 1.47 / 1.69 | **+25.7%** | -6.59% / 3.9 / 63.8% | 9/12 | 14.0% | **+0.044 / +0.116** | `V7_B6_M92022_EURUSD_M15_FX_01_London_R12_DeltaBreak_ML_FIXED_8R.mq5` |
+
+> **Lưu ý tách bạch Quỹ vs Cá nhân:** Các bot Nhánh B (`92017–92022`) có WR `22%–28%` nên **KHÔNG chạy đơn lẻ trên TK Quỹ**; chỉ chạy đơn lẻ / `C2B` trên **TK Cá nhân (Growth)**, hoặc ghép vào **Combo Quỹ đa dạng hóa (`C6 @ 0.16%`, `C3 @ 0.14%`, `C7 @ 0.13%`)** nơi `MC Ruin = 0.00%` và `MaxDD <= 4.0%`.
+
+### 0A.2. Sổ Cái 9 Danh Mục Combo V7 (`C1 – C7`, Đóng Gói Sẵn Risk Trong `V7_AllWeather_And_Convexity_MT5.zip`)
+
+| Mã Combo | Thành phần | Risk/Bot | Lệnh | PF (IS/OOS) | WR / Payoff | Net 12M | MaxDD / WDay | Calmar | R² | Xanh | +10% / 2-Step | Rolling (Med) | MC Ruin | Corr TB | Khuyến nghị dùng |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
+| **`C6_ULTIMATE_V6_10_PLUS_V7_SAT6`** | 10 V6 (`92001–10`) + 6 V7 Sat (`92012,15,17,19,20,22`) | **0.16%** | 1,164 | **2.46** (2.55/2.38) | 48.5% / 3.57x | **+308.0%** | **-3.86% / -1.14%** | **79.7** | **98.7%** | **12/12** | **14x** (0f) / **9x** | **100.0%** (25d) | **0.00%** | **+0.001** | **FLAGSHIP QUỸ SỐ 1** |
+| **`C1_V7_ALLWEATHER_6_PROP_SAFE`** | 6 bot Nhánh A (`92011–92016`) | **0.20%** | 890 | **1.90** (2.08/1.76) | 53.3% / 2.54x | **+109.7%** | **-3.33%** / -1.59% | **32.9** | **98.8%** | **12/12** | 7x (0f) / 4x | 99.1% (43d) | **0.00%** | +0.051 | **TK Live Quỹ (Siêu mượt)** |
+| **`C1B_V7_ALLWEATHER_6_FASTPASS`** | 6 bot Nhánh A (`92011–92016`) | **0.30%** | 890 | 1.90 (2.08/1.76) | 53.3% / 2.54x | **+201.6%** | -4.96% / -2.38% | 40.6 | **98.8%** | **12/12** | 10x (0f) / 7x | **100.0%** (32d) | 0.50% | +0.051 | Thi Quỹ Nhánh A |
+| **`C2A_V7_MARTINLUK_6_BALANCED`** | 6 bot Nhánh B (`92017–92022`) | **0.22%** | 386 | **2.39** (2.90/1.88) | **26.4% / 6.65x** | **+139.0%** | -5.40% / -1.33% | 25.8 | 96.4% | **11/12** | 8x (0f) / 5x | 99.1% (36d) | **0.00%** | **-0.014** | TK Cá nhân An toàn |
+| **`C2B_V7_MARTINLUK_6_PERSONAL_TURBO`** | 6 bot Nhánh B (`92017–92022`) | **0.40%** | 386 | **2.39** (2.90/1.88) | **26.4% / 6.65x** | **+378.0%** | -9.62% / -2.41% | **39.3** | 96.4% | **11/12** | **14x** (0f) / 8x | **100.0%** (20d) | 9.20% | **-0.014** | **TK Cá nhân Tăng tốc** |
+| **`C3_V7_HYBRID_12_PROP_SAFE`** | Trọn 12 bot V7 (`92011–92022`) | **0.14%** | 1,276 | **2.10** (2.45/1.80) | 45.1% / 3.57x | **+193.8%** | -4.03% / -1.67% | **48.1** | 98.0% | 11/12 | 11x (0f) / 7x | **100.0%** (31d) | **0.00%** | +0.030 | TK Live Quỹ Hybrid |
+| **`C4_V7_HYBRID_12_FASTPASS`** | Trọn 12 bot V7 (`92011–92022`) | **0.22%** | 1,276 | 2.10 (2.45/1.80) | 45.1% / 3.57x | **+439.2%** | -6.26% / -2.62% | **70.1** | 98.0% | 11/12 | **16x** (0f) / **10x** | **100.0%** (20d) | **0.00%** | +0.030 | Thi Quỹ Nhanh 20d |
+| **`C5_V7_SATELLITE_6_LOWCORR_V6`** | 6 bot V7 Corr thấp nhất với V6 (`92012,15,17,19,20,22`) | **0.22%** | 401 | **2.25** (2.57/1.95) | 32.2% / 5.81x | **+112.0%** | -4.47% / -1.33% | 25.0 | **98.1%** | 10/12 | 7x (0f) / 4x | 95.0% (39d) | **0.00%** | **-0.016** | Vệ tinh gắn thêm vào V6 |
+| **`C7_GRAND_MASTER_22_BOTS`** | 10 V6 (`92001–10`) + 12 V7 (`92011–22`) | **0.13%** | 2,039 | **2.27** (2.48/2.09) | 49.6% / 3.24x | **+446.9%** | **-3.92%** / -1.83% | **114.1** | **98.3%** | 11/12 | **17x** (0f) / **11x** | **100.0%** (20d) | **0.00%** | +0.028 | **Grand Master 22 Bot (VPS 4GB+)** |
+
+---
+
+## 0. BỘ V6 ZERO-LEAK PARITY 1:1 (MAGIC `92001` – `92010`)
 
 > **Nguồn kiểm định:** Chiến dịch Red-Team Audit 6 Bài Test Tử Thần + Nâng Cấp Phẫu Thuật (100% IS-only) + R&D Alpha Mới trên 40 file dữ liệu thật Pure UTC Vantage Markets (`data/csv_12m/*.csv.gz`, 1.964.522 nến M1; Warmup `2025-11-07 -> 2025-12-07` bị loại hoàn toàn; IS 6M `12/2025–06/2026`; OOS 6M `06/2026–12/2026`). Toàn bộ 10 file `.mq5` đã qua kiểm tra cú pháp & Parity 1:1 (0 `iATR()`, dùng `ComputeWilderATR()`, `ComputeEMA()` seed SMA, `CheckCausalPivot()`, `FindClosedHtfIndex()`, `IsUsDstUtc()` qua `TimeGMT()`).
 

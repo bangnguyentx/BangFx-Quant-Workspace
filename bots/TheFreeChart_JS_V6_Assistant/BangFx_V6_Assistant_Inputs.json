@@ -1,0 +1,292 @@
+[
+  {
+    "id": "autoMatchTf",
+    "name": "Tự Khớp Khung V6 (H1: 92001+03 | M15: 05 | M10: 04)",
+    "type": "bool",
+    "defval": true
+  },
+  {
+    "id": "use92001_EmaRibbon",
+    "name": "[92001] EMA Ribbon Pullback (H1 • TRAIL_EMA20)",
+    "type": "bool",
+    "defval": true
+  },
+  {
+    "id": "use92003_VwapBounce",
+    "name": "[92003] Daily VWAP Bounce (H1 • CHAND_30)",
+    "type": "bool",
+    "defval": true
+  },
+  {
+    "id": "use92004_Rsi4Snap",
+    "name": "[92004] RSI(4) TrendSnap (M10 • CHAND_30)",
+    "type": "bool",
+    "defval": true
+  },
+  {
+    "id": "use92005_SmcIdmOb",
+    "name": "[92005] SMC BOS + IDM + OB (M15 • CHAND_30)",
+    "type": "bool",
+    "defval": true
+  },
+  {
+    "id": "enableAlerts",
+    "name": "Bật Tín Hiệu Alert Gốc (Cắt lên → Giá)",
+    "type": "bool",
+    "defval": true
+  },
+  {
+    "id": "showAlertMarkers",
+    "name": "Hiện Nhãn BUY / SELL Trên Nến Tín Hiệu",
+    "type": "bool",
+    "defval": true
+  },
+  {
+    "id": "enablePreSignalRadar",
+    "name": "Bật Radar Cảnh Báo Sớm (Pre-Signal NEAR)",
+    "type": "bool",
+    "defval": true
+  },
+  {
+    "id": "enableRegimeGuard",
+    "name": "Bật Khiên Auto-OFF Regime Guard (Chuẩn V6)",
+    "type": "bool",
+    "defval": true
+  },
+  {
+    "id": "minVolRatio",
+    "name": "↳ Min VolRatio (<0.55 = Sideway chết → OFF)",
+    "type": "float",
+    "defval": 0.55,
+    "min": 0.2,
+    "max": 1.5,
+    "step": 0.05
+  },
+  {
+    "id": "maxVolRatio",
+    "name": "↳ Max VolRatio (>2.50 = Sốc tin mạnh → OFF)",
+    "type": "float",
+    "defval": 2.5,
+    "min": 1.5,
+    "max": 5.0,
+    "step": 0.1
+  },
+  {
+    "id": "maxAdrUsed",
+    "name": "↳ Max ADR(14) Ngày Cho 92003 (Kiệt sức → OFF)",
+    "type": "float",
+    "defval": 1.35,
+    "min": 0.8,
+    "max": 3.0,
+    "step": 0.05
+  },
+  {
+    "id": "blockLondonVwap",
+    "name": "↳ Khóa Phiên London Cho 92003 (IS-OFF V6)",
+    "type": "bool",
+    "defval": true
+  },
+  {
+    "id": "avoidRollover",
+    "name": "↳ Né Giờ Rollover (16:50–18:10 NY & 21:55–22:15 UTC)",
+    "type": "bool",
+    "defval": true
+  },
+  {
+    "id": "showEmaRibbon",
+    "name": "Vẽ Dải EMA 9 / 20 / 21 / 50 (Cho 92001 & Trail)",
+    "type": "bool",
+    "defval": true
+  },
+  {
+    "id": "showDailyVwap",
+    "name": "Vẽ Đường Daily UTC VWAP (Cho 92003)",
+    "type": "bool",
+    "defval": true
+  },
+  {
+    "id": "showSmcObIdm",
+    "name": "Vẽ Vùng SMC Order Block & Inducement (Cho 92005)",
+    "type": "bool",
+    "defval": true
+  },
+  {
+    "id": "showStructure",
+    "name": "Vẽ Cấu Trúc Tự Động (MSS / BOS)",
+    "type": "bool",
+    "defval": true
+  },
+  {
+    "id": "showKeyLevels",
+    "name": "Vẽ Mốc Thanh Khoản (PDH/PDL, PWH/PWL, NY Open)",
+    "type": "bool",
+    "defval": true
+  },
+  {
+    "id": "showKillzones",
+    "name": "Vẽ Khung Phiên Killzones (Asia / Lon / NY)",
+    "type": "bool",
+    "defval": false
+  },
+  {
+    "id": "showHtfPanel",
+    "name": "Hiện Bảng Nến Mini HTF (H4 + D1 + Đếm Ngược)",
+    "type": "bool",
+    "defval": true
+  },
+  {
+    "id": "showRrBoxes",
+    "name": "Hiện Hộp Trade Plan R:R + Lot Gợi Ý",
+    "type": "bool",
+    "defval": true
+  },
+  {
+    "id": "showTrailLine",
+    "name": "Vẽ Đường Trailing SL Động (EMA20 / Chand30)",
+    "type": "bool",
+    "defval": true
+  },
+  {
+    "id": "sniperFocus",
+    "name": "Sniper Focus (Làm Mờ Vùng Xa Giá > 4.5 ATR)",
+    "type": "bool",
+    "defval": true
+  },
+  {
+    "id": "smartDeclutter",
+    "name": "Smart Declutter (Tự Giấu Nhãn Phụ Khi Zoom Xa)",
+    "type": "bool",
+    "defval": true
+  },
+  {
+    "id": "assetUnitMode",
+    "name": "Đơn Vị Tài Sản (Tính Lot & Spread)",
+    "type": "select",
+    "options": [
+      "Auto (XAU=giá / FX=pips / IDX=pts)",
+      "Giá vàng (1.0 = 1 giá)",
+      "Pips FX (0.0001)",
+      "Pips JPY (0.01)",
+      "Points (1.0)"
+    ],
+    "defval": "Auto (XAU=giá / FX=pips / IDX=pts)"
+  },
+  {
+    "id": "accountSize",
+    "name": "Vốn Tài Khoản ($)",
+    "type": "float",
+    "defval": 10000,
+    "min": 100,
+    "max": 2000000,
+    "step": 100
+  },
+  {
+    "id": "riskPct",
+    "name": "% Risk Mỗi Lệnh (Tính Lot & Equity)",
+    "type": "float",
+    "defval": 0.5,
+    "min": 0.05,
+    "max": 5.0,
+    "step": 0.05
+  },
+  {
+    "id": "spreadUnits",
+    "name": "Spread Giả Lập (0 = Auto Theo Cặp)",
+    "type": "float",
+    "defval": 0.0,
+    "min": 0.0,
+    "max": 20.0,
+    "step": 0.05
+  },
+  {
+    "id": "showHud",
+    "name": "Hiện HUD Trợ Lý (Regime + 4 Đèn MTF + Radar)",
+    "type": "bool",
+    "defval": true
+  },
+  {
+    "id": "showQuantDock",
+    "name": "Hiện Bảng Thống Kê 4 Setup V6 (Dock / Sub-pane)",
+    "type": "bool",
+    "defval": true
+  },
+  {
+    "id": "hudPos",
+    "name": "Vị Trí HUD Trợ Lý",
+    "type": "select",
+    "options": [
+      "Trên Phải",
+      "Trên Trái"
+    ],
+    "defval": "Trên Phải"
+  },
+  {
+    "id": "bullColor",
+    "name": "Bull / Buy Color",
+    "type": "color",
+    "defval": "#00e676",
+    "tab": "style"
+  },
+  {
+    "id": "bearColor",
+    "name": "Bear / Sell Color",
+    "type": "color",
+    "defval": "#ff5252",
+    "tab": "style"
+  },
+  {
+    "id": "accentColor",
+    "name": "SMC OB & IDM Accent Color",
+    "type": "color",
+    "defval": "#38bdf8",
+    "tab": "style"
+  },
+  {
+    "id": "vwapColor",
+    "name": "Daily VWAP Line Color",
+    "type": "color",
+    "defval": "#ffd600",
+    "tab": "style"
+  },
+  {
+    "id": "emaFastColor",
+    "name": "EMA 20 Fast Line Color",
+    "type": "color",
+    "defval": "#22d3ee",
+    "tab": "style"
+  },
+  {
+    "id": "emaSlowColor",
+    "name": "EMA 50 Slow Line Color",
+    "type": "color",
+    "defval": "#a855f7",
+    "tab": "style"
+  },
+  {
+    "id": "trailColor",
+    "name": "Dynamic Trailing SL Color",
+    "type": "color",
+    "defval": "#f59e0b",
+    "tab": "style"
+  },
+  {
+    "id": "zoneOpacity",
+    "name": "Zone Fill Opacity",
+    "type": "float",
+    "defval": 0.14,
+    "min": 0.04,
+    "max": 0.45,
+    "step": 0.02,
+    "tab": "style"
+  },
+  {
+    "id": "lineWidth",
+    "name": "Indicator Line Width",
+    "type": "int",
+    "defval": 2,
+    "min": 1,
+    "max": 4,
+    "step": 1,
+    "tab": "style"
+  }
+]
