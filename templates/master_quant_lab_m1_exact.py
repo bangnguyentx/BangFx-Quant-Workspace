@@ -206,7 +206,9 @@ def compute_causal_pivots(h: np.ndarray, l: np.ndarray, plen: int = 5):
     return is_ph_at_confirm, is_pl_at_confirm
 
 def load_csv_fast(sym: str, tf: str):
-    df = pd.read_csv(os.path.join(DATA_DIR, f"{sym}_{tf}.csv"))
+    p_csv = os.path.join(DATA_DIR, f"{sym}_{tf}.csv")
+    p_gz  = os.path.join(DATA_DIR, f"{sym}_{tf}.csv.gz")
+    df = pd.read_csv(p_csv if os.path.exists(p_csv) else p_gz)
     ts = (pd.to_datetime(df["time"], utc=True).astype("int64") // 10**9).to_numpy(dtype=np.int64)
     # Guard for pandas >= 2.x/3.x where datetime64[s] or [us] might be returned
     if len(ts) > 0 and ts[0] < 10**9:
@@ -1289,36 +1291,57 @@ def find_best_prop_risk(trades: list):
         best = eval_trades_metrics(trades, 0.25, run_mc=False)
     return best
 
+def eval_is_only_stats(trades: list):
+    """
+    100% PURE IN-SAMPLE (first 6M) evaluator used for Exit Mode & Auto-OFF selection.
+    NEVER reads any trade with is_oos == True!
+    """
+    is_r = np.array([t["pnl_r"] for t in trades if not t["is_oos"]], dtype=np.float64)
+    n_is = len(is_r)
+    if n_is < 12:
+        return None
+    gp = float(is_r[is_r > 0].sum())
+    gl = float(-is_r[is_r < 0].sum())
+    pf_is = (gp / gl) if gl > 1e-9 else (9.99 if gp > 0 else 0.0)
+    tot_r = float(is_r.sum())
+    eq = np.cumprod(1.0 + is_r * 0.005)
+    pk = np.maximum.accumulate(np.concatenate(([1.0], eq)))[1:]
+    dd_is = float(((pk - eq) / pk * 100.0).max()) if n_is > 0 else 0.0
+    net_is = float((eq[-1] - 1.0) * 100.0)
+    calmar_is = (net_is / max(0.5, dd_is)) if net_is > 0 else -1.0
+    return {"n_is": n_is, "pf_is": pf_is, "tot_r_is": tot_r, "dd_is": dd_is, "calmar_is": calmar_is}
+
+
 def discover_causal_auto_off(raw_trades: list):
     """
-    Strictly In-Sample (first 6M) discovery of weak NY sessions/weekdays -> validated on OOS!
-    Only turns OFF a session/day if:
-      - In IS: >= 5 trades AND PF < 0.70 AND net R < -1.5
-      - Turning it OFF does NOT worsen OOS total R (zero curve-fitting!).
+    100% STRICTLY IN-SAMPLE (first 6M) Auto-OFF discovery — ZERO OOS PEEKING!
+    Never reads OOS trades, sub_oos, or any OOS metric when deciding which
+    NY sessions or weekdays to turn OFF.
+    Turns OFF a session or weekday ONLY if strictly on IS 6M:
+      - count >= 6 trades AND net_R_IS < -1.5 AND PF_IS < 0.75.
     """
     is_tr = [t for t in raw_trades if not t["is_oos"]]
-    oos_tr = [t for t in raw_trades if t["is_oos"]]
-    if len(is_tr) < 15 or len(oos_tr) < 8:
+    if len(is_tr) < 18:
         return (0, 1, 2, 3, 4), (0, 1, 2, 3, 4, 5, 6), False
 
     bad_sess = set()
     for sc in (0, 1, 2, 3, 4):
         sub_is = [t["pnl_r"] for t in is_tr if t["sess"] == sc]
-        sub_oos = [t["pnl_r"] for t in oos_tr if t["sess"] == sc]
-        if len(sub_is) >= 5 and sum(sub_is) < -1.5:
-            gp = sum(x for x in sub_is if x > 0); gl = -sum(x for x in sub_is if x < 0)
-            pf_s = gp / gl if gl > 1e-9 else 9.9
-            if pf_s < 0.70 and sum(sub_oos) <= 0.5:
+        if len(sub_is) >= 6 and sum(sub_is) < -1.5:
+            gp = sum(x for x in sub_is if x > 0)
+            gl = -sum(x for x in sub_is if x < 0)
+            pf_s = (gp / gl) if gl > 1e-9 else 9.9
+            if pf_s < 0.75:
                 bad_sess.add(sc)
 
     bad_dow = set()
     for dw in (1, 2, 3, 4, 5):
         sub_is = [t["pnl_r"] for t in is_tr if t["dow"] == dw]
-        sub_oos = [t["pnl_r"] for t in oos_tr if t["dow"] == dw]
-        if len(sub_is) >= 5 and sum(sub_is) < -1.5:
-            gp = sum(x for x in sub_is if x > 0); gl = -sum(x for x in sub_is if x < 0)
-            pf_d = gp / gl if gl > 1e-9 else 9.9
-            if pf_d < 0.70 and sum(sub_oos) <= 0.5:
+        if len(sub_is) >= 6 and sum(sub_is) < -1.5:
+            gp = sum(x for x in sub_is if x > 0)
+            gl = -sum(x for x in sub_is if x < 0)
+            pf_d = (gp / gl) if gl > 1e-9 else 9.9
+            if pf_d < 0.75:
                 bad_dow.add(dw)
 
     ok_sess = tuple(s for s in (0, 1, 2, 3, 4) if s not in bad_sess)
@@ -1355,26 +1378,29 @@ def main():
 
                 exits_to_test = EXIT_MODES if sid in (1, 2, 3, 4, 5, 20) else EXIT_MODES[:4]
                 best_rec = None
+                best_is = None
                 best_trades = None
                 best_exit = None
 
                 for ex in exits_to_test:
                     tr = simulate_trades_m1_exact(sigs, sym, tf, cd, ema20, atr, m1, ex, spread_mult=1.0)
+                    is_st = eval_is_only_stats(tr)
                     m = find_best_prop_risk(tr)
-                    if m is None:
+                    if m is None or is_st is None:
                         continue
-                    # Rank by Calmar (with PF & OOS sanity)
-                    score = m["calmar"] * (1.0 if (m["pf"] >= 1.25 and m["pf_oos"] >= 1.0) else 0.2)
+                    # Rank Exit Mode strictly on IN-SAMPLE 6M Calmar & PF (ZERO OOS peeking!)
+                    score = is_st["calmar_is"] * (1.0 if is_st["pf_is"] >= 1.25 else 0.2)
                     if best_rec is None or score > best_rec["_score"]:
                         m["_score"] = score
                         best_rec = m
+                        best_is = is_st
                         best_trades = tr
                         best_exit = ex
 
                 if best_rec is None:
                     continue
 
-                # Check Causal Auto-OFF Guard (derived strictly IS 6M, validated OOS 6M)
+                # Check Causal Auto-OFF Guard (100% strictly IS 6M discovery & IS 6M acceptance — ZERO OOS peeking!)
                 ok_sess, ok_dow, has_auto_off = discover_causal_auto_off(best_trades)
                 raw_pf = best_rec["pf"]
                 raw_dd = best_rec["max_dd"]
@@ -1389,8 +1415,13 @@ def main():
                         sigs, sym, tf, cd, ema20, atr, m1, best_exit,
                         spread_mult=1.0, allowed_sess=ok_sess, allowed_dow=ok_dow
                     )
+                    is_off = eval_is_only_stats(tr_off)
                     m_off = find_best_prop_risk(tr_off)
-                    if m_off is not None and m_off["trades"] >= 25 and m_off["calmar"] > best_rec["calmar"] * 1.05 and m_off["pf_oos"] >= best_rec["pf_oos"]:
+                    # Accept Auto-OFF strictly if IN-SAMPLE 6M improves meaningfully (OOS stays 100% blind holdout!)
+                    if (is_off is not None and m_off is not None and
+                        is_off["n_is"] >= 14 and
+                        is_off["calmar_is"] > best_is["calmar_is"] * 1.05 and
+                        is_off["pf_is"] > best_is["pf_is"] * 1.05):
                         used_sess, used_dow = ok_sess, ok_dow
                         final_trades = tr_off
                         final_m = m_off

@@ -5,6 +5,7 @@ data/*.zip
 # Backtest Outputs & Temporary Artifacts
 output_results/
 _selftest_out/
+research_audit/
 *.log
 
 # Python / OS / IDE
