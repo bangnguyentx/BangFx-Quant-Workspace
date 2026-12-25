@@ -1,0 +1,64 @@
+=========================================================================================
+HUONG DAN CAI DAT & VAN HANH BO BOT MARTIN LUK 3-WAY STUDY (MAGIC 92023 - 92038)
+BangFx Quant & MQL5 Parity 1:1 — Zero OOS-Leak | 100% Real Vantage 12M Data
+=========================================================================================
+
+1. CAU TRUC GOI FILE ZIP (MartinLuk_3Way_Suite_MT5.zip):
+   - 01_Ban1_ChiAnh_SlidesOnly/      : 6 Bot Ban 1 (4 Prop_Elite + 2 Personal_Convexity)
+   - 02_Ban2_ChiVideo1_Video1Only/   : 4 Bot Ban 2 (4/4 dat chuan Prop_Elite, M92029-92032)
+   - 03_Ban3_KetHop_All/             : 6 Bot Ban 3 (3 Prop_Elite + 3 Personal_Convexity, co EURUSD M10)
+   - 04_ReadyToRun_Combos/           : 2 bo COMBO da khoa san InpRiskPercent tha thang vao MT5:
+       * Master_9_MartinLuk_Prop_R0.18/ : 9 Bot Prop Martin Luk (@0.18% thong nhat)
+           -> Net +322.7% | DD -4.08% | PF 2.33(2.51/2.13) | Cal 79.1 | R2 98.1% | 12/12 xanh | MC 0.00%
+       * C8_Ultimate19_C6_Plus_3ML/     : 19 Bot Flagship (C6 Ultimate 16 + 3 Martin Luk 92029,92033,92034 @0.14%)
+           -> Net +393.4% | DD -4.74% | WDay -1.13% | PF 2.46(2.60/2.32) | Cal 82.9 | 12/12 xanh | Med 21d | MC 0.00%
+   - 05_Report_And_Parity_Logs/      : Bao cao HTML tuong tac + 16 CSV doi chieu MT5 + Summary CSV.
+
+2. YEU CAU BAT BUOC VE TAI KHOAN SWING & SWAP-FREE (SWAP & WEEKEND GAP AUDIT THUC TE):
+   5 bot dung co che gong lai Video 1 (VID1_TRIM_D1EMA9: chot 35% o 3R-5R khi H1 gian + Trail Daily 9 EMA)
+   gom: M:92030 (XAU M5), M:92031 (XAU M15), M:92033 (NAS100 M15), M:92036 (NAS100 M10), M:92037 (XAU M15).
+
+   * KET QUA KIEM DINH M1-EXACT SWAP & WEEKEND GAP THUC TE:
+  - M:92030 ML_B2_02 (XAUUSD M5 @0.25%): Giu lenh Med 0.05d / Mean 0.68d / Max 4.8d | Qua cuoi tuan 12/119 (10.1%) | Swap chuan -0.2pp (PF 2.60->2.59) | Stress Swap 2 chieu -0.9pp (PF 2.57) | WorstGap -3.16R
+  - M:92031 ML_B2_03 (XAUUSD M15 @0.30%): Giu lenh Med 0.23d / Mean 1.99d / Max 12.0d | Qua cuoi tuan 12/63 (19.0%) | Swap chuan -0.4pp (PF 3.44->3.41) | Stress Swap 2 chieu -1.1pp (PF 3.36) | WorstGap -1.96R
+  - M:92033 ML_B3_01 (NAS100 M15 @0.45%): Giu lenh Med 0.20d / Mean 2.74d / Max 12.0d | Qua cuoi tuan 10/35 (28.6%) | Swap chuan -3.3pp (PF 4.93->4.70) | Stress Swap 2 chieu -5.5pp (PF 4.48) | WorstGap -11.92R
+  - M:92036 ML_B3_04 (NAS100 M10 @0.35%): Giu lenh Med 0.05d / Mean 1.44d / Max 7.4d | Qua cuoi tuan 14/72 (19.4%) | Swap chuan -2.4pp (PF 2.73->2.62) | Stress Swap 2 chieu -4.5pp (PF 2.52) | WorstGap -12.52R
+  - M:92037 ML_B3_05 (XAUUSD M15 @0.40%): Giu lenh Med 0.13d / Mean 1.63d / Max 12.9d | Qua cuoi tuan 11/68 (16.2%) | Swap chuan -0.3pp (PF 2.51->2.50) | Stress Swap 2 chieu -1.2pp (PF 2.46) | WorstGap -3.34R
+
+   * QUY TAC BAT BUOC KHI CHAY 5 BOT TREN (HOAC COMBO MASTER_9 / C8_ULTIMATE_19):
+     [1] BAT BUOC TAI KHOAN SWING (CHO PHEP GIU LENH QUA CUOI TUAN — VD: FTMO SWING):
+         10.1% - 28.6% so lenh la Mega-Runner giu 4.8 - 12.9 ngay qua cuoi tuan. Neu dung TK Quy thuong
+         cam giu qua tuan, san se tu dong cuong buc cac lenh dang lai +5R..+25R vao chieu Thu 6!
+         (Neu ban chi co TK Quy thuong CAM giu cuoi tuan, hay tat 1 bot M:92033 trong C8 hoac chay C6 goc.)
+     [2] KHUYEN NGHI TAI KHOAN SWAP-FREE (ISLAMIC):
+         Tren XAUUSD, Swap chuan chi ton -0.2pp den -0.4pp/nam (rat nhe). Tren NAS100 (92033, 92036),
+         Swap chuan ton -2.4pp den -3.3pp/nam (Stress -4.5pp den -5.5pp) — Edge van cuc manh (PF 4.48-4.70),
+         nhung dung TK Swap-Free giu tron 100% loi nhuan.
+     [3] KHONG HOANG LOAN VOI CHUOI THUA LOW-WR (19% - 30%):
+         Cac bot ML_FIXED_8R co the thua 8 - 14 lenh lien tiep hoan toan binh thuong ve mat toan hoc.
+         Tuyet doi KHONG tat tay giua chuoi thua va KHONG tang Risk qua muc da khoa san.
+
+3. THONG KE KHOA RISK C8_ULTIMATE_19 (SO SANH VOI C6 ULTIMATE 16):
+  - TRUE_C6_16 @0.16%       : Net +308.0% | DD -3.86% | WDay -1.15% | Cal 79.7 | PF 2.46(2.55/2.38) | P10 13x | 2-Step 7x | Med 23d | MC 0.00%
+  - C8_ULT19 Unified @0.13% : Net +340.6% | DD -4.41% | WDay -1.05% | Cal 77.2 | PF 2.46(2.60/2.32) | P10 14x | 2-Step 8x | Med 23d | MC 0.00%
+  - C8_ULT19 Unified @0.14% : Net +393.4% | DD -4.74% | WDay -1.13% | Cal 82.9 | PF 2.46(2.60/2.32) | P10 15x | 2-Step 9x | Med 21d | MC 0.00%  <-- KHOA SAN TRONG GOI ZIP (MaxDD < 5% & WDay thap hon C6!)
+  - C8_ULT19 Unified @0.15% : Net +452.4% | DD -5.07% | WDay -1.21% | Cal 89.2 | PF 2.46(2.60/2.32) | P10 16x | 2-Step 9x | Med 21d | MC 0.00%
+  - C8_ULT19 Unified @0.16% : Net +518.4% | DD -5.40% | WDay -1.29% | Cal 95.9 | PF 2.46(2.60/2.32) | P10 16x | 2-Step 10x | Med 19d | MC 0.00%
+
+4. QUY TRINH CAI DAT & DOI CHIEU REAL-TICK PARITY 1:1 TREN MT5 STRATEGY TESTER:
+   Buoc 1: Copy toan bo file .mq5 trong thu muc Combo mong muon vao MQL5/Experts/BangFx_MartinLuk/.
+   Buoc 2: Mo MetaEditor (F4) -> bam Compile (F7) -> xac nhan 0 errors, 0 warnings.
+   Buoc 3: KIEM TRA PARITY 1:1 TRUOC KHI CHAY LIVE (Bắt buộc 1 lần trên dữ liệu thực của sàn bạn):
+     - Mo MT5 Strategy Tester -> chon dung Cap & Khung (VD: NAS100 M15 cho M:92033).
+     - Chon che do Modeling: 'Every tick based on real ticks' (hoac '1 minute OHLC' de so 1:1 voi CSV).
+     - Khoang thoi gian: 2025.11.07 -> 2026.12.07 (Warmup 30 ngay dau, doi chieu chinh 2025.12.07 -> 2026.12.07).
+     - Bat tam InpParityCheckMode = true & InpExportParityCsv = true -> chay test -> mo file CSV trong
+       MQL5/Files/ so khop gio vao lenh, chieu, gia SL/TP voi file *_TradeLog_12M.csv trong 05_Report_And_Parity_Logs/.
+     - Sau khi khop, TRA LAI InpParityCheckMode = false & InpExportParityCsv = false khi chay Live!
+   Buoc 4: Cau hinh VPS & Portfolio:
+     - Master_9_Prop (9 chart): VPS 2-4 GB RAM. C8_Ultimate19 (19 chart): VPS 4 GB RAM, 2-4 vCPU.
+     - Giu nguyen InpMagicNumber (da gan doc nhat 0% trung), InpRiskPercent da khoa san.
+     - KHONG tron cac bot Personal_Convexity (92027, 92028, 92036, 92037, 92038) vao TK Quy!
+     - Muon cap von rieng cho tung bot/combo: bat InpUseCustomCapital = true (mac dinh false).
+     - Neu broker khong dung GMT+2/+3 chuan (DST My), chinh InpBrokerGmtMode trong Input.
+=========================================================================================
