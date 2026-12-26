@@ -1,0 +1,33 @@
+HUONG DAN CAI DAT & VAN HANH GOI MARTIN LUK P3 ALL-COMBOS READY-TO-RUN (MAGIC 92039-92047)
+==========================================================================================
+Phien ban: v9.0 (100% PASS chuan Fragility +-15% & vuot them Stress cuc dai +-35% | Zero OOS-Leak)
+File ZIP tong hop: MartinLuk_P3_AllCombos_ReadyToRun_MT5.zip (12 thu muc doc lap, khoa san Risk!)
+Moc Magic Number ke tiep cho cac nghien cuu sau: 92048+
+
+1. SO DO 12 THU MUC TRONG FILE ZIP `MartinLuk_P3_AllCombos_ReadyToRun_MT5.zip`
+-----------------------------------------------------------------------------
+- 00_Report_And_Parity_Logs/               : Bao cao HTML (da chuan hoa +-15%, dung Avg RR, 0 Max RR), Summary CSV, 9 TradeLog CSV & huong dan nay.
+- 01_Single_P3_Bots_92039_92047/           : 9 bot P3 ban goc Solo Risk (tach san 01_Prop_Elite & 02_Personal_Growth).
+- 02_Combo_OLD_ML_MASTER_9_PROP_R0.18/     : 9 bot Martin Luk cu (92023-92034, 100% PASS +-15%) khoa san Risk 0.18%.
+- 03_Combo_NEW_P3_PROP_SAFE_R0.14/         : 6 bot P3 Prop (92039-92044) khoa san Risk 0.14% (MaxDD -4.04%, MC 0.00%).
+- 04_Combo_NEW_P3_PROP_ELITE_R0.16/        : 6 bot P3 Prop (92039-92044) khoa san Risk 0.16% (Net +183.9%, Cal 39.9, MC 0.00%).
+- 05_Combo_NEW_P3_PROP_FASTPASS_R0.22/     : 6 bot P3 Prop (92039-92044) khoa san Risk 0.22% + BAT san DD Throttle (-2.2% -> 0.5x).
+- 06_Combo_NEW_P3_PERSONAL_BAL_R0.22/      : 9 bot P3 (92039-92047) khoa san Risk 0.22% + BAT san DD Throttle (-3.5% -> 0.5x | +772.7%, DD -6.75%).
+- 07_Combo_NEW_P3_PERSONAL_TURBO_R0.30/    : 9 bot P3 (92039-92047) khoa san Risk 0.30% + BAT san DD Throttle (-4.5% -> 0.5x | CHI TK CA NHAN!).
+- 08_Combo_BENCH_C6_16_R0.16/              : 16 bot C6 Ultimate (V6 10 + V7 Sat6) khoa san Risk 0.16%.
+- 09_Combo_BENCH_C8_19_R0.14/              : 19 bot C8 Ultimate (C6 + 3 ML cu: 92029,92033,92034) khoa san Risk 0.14%.
+- 10_Combo_C9_A_C6_PLUS_P3_19_R0.14/       : 19 bot C9-A (C6 + 3 ve tinh P3: 92039,92040,92043) khoa san Risk 0.14% (Net +433.3%, Cal 121.3, MC 0.00%).
+- 11_Combo_C9_B_C8_PLUS_P3_22_R0.12/       : 22 bot C9-B FLAGSHIP SO 1 (C8 + 3 ve tinh P3: 92039,92040,92043) khoa san Risk 0.12% (Net +475.4%, DD -3.33%, Cal 142.7, MC 0.00%).
+
+2. LUU Y SONG CON KHI CAI DAT TREN MT5
+--------------------------------------
+- YEU CAU TAI KHOAN SWING + SWAP-FREE: Cac bot dung `PYRAMID_2X_D1EMA9` (92039, 92045, 92046) va
+  `VID1_TRIM_D1EMA9` (92030, 92031, 92033, 92043) giu lenh runner qua cuoi tuan (Worst Weekend Gap tung ghi nhan
+  -7.87R den -8.78R). TUYET DOI chi chay tren TK Quy cho phep giu qua tuan (Swing) va uu tien Swap-Free!
+- TACH BACH TUYET DOI QUY vs CA NHAN:
+  * Thu muc 06_Combo_NEW_P3_PERSONAL_BAL va 07_Combo_NEW_P3_PERSONAL_TURBO CHI danh cho TK Ca nhan (CAM chay tren Quy!).
+  * Trong 1 tai khoan MT5, CHON DUNG 1 THU MUC COMBO duy nhat de tha vao (KHONG copy tron 2 thu muc combo gay trung Magic!).
+- KIEM CHUNG PARITY 1:1 TRONG STRATEGY TESTER:
+  * Dung file trong `01_Single_P3_Bots_92039_92047/` (mac dinh `InpEnableDdThrottle = false`).
+  * Bat `InpParityCheckMode = true`, `InpExportParityCsv = true`, chon "Every tick based on real ticks",
+    doi chieu voi file CSV trong `00_Report_And_Parity_Logs/`.

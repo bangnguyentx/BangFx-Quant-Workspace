@@ -1,12 +1,50 @@
 # 06. SỔ CÁI TOÀN BỘ BOT, MAGIC NUMBER & CẢNH BÁO TRÙNG LỆNH
 
 Tài liệu tra cứu chính xác 100% toàn bộ các bot đang có sẵn trong thư mục `bots/` của workspace này.
-> **Quy tắc cấp Magic Number mới (Cập nhật Martin Luk 3-Way — 2026-12-25):**
+> **Quy tắc cấp Magic Number mới (Cập nhật Martin Luk P3 Quantum Upgrade — 2026-12-26):**
 > - Bot thế hệ cũ (v4.2 / v8 / v8.5 / Master MM): `261515–273091` và `81001–91014`.
 > - **Bộ V6 Zero-Leak Parity 1:1:** `92001–92010` (`bots/V6_Upgraded_And_NewAlpha_92001/` & `V6_PropFirm_ZeroLeak_Suite_MT5.zip`).
 > - **Bộ V7 All-Weather Smooth & Martin Luk Convexity Parity 1:1:** `92011–92022` (`bots/V7_AllWeather_And_Convexity_92011/` & `V7_AllWeather_And_Convexity_MT5.zip`).
 > - **Bộ Martin Luk 3-Way Study Parity 1:1 (Chỉ 7 Ảnh vs Chỉ Video 1 vs Kết Hợp):** `92023–92038` (`bots/MartinLuk_3Way_Study_92023/` & `MartinLuk_3Way_Suite_MT5.zip`).
-> - Mọi bot **tạo mới tiếp theo trong Antigravity** bắt đầu cấp từ **`92039` trở lên** để bảo đảm 0% trùng lặp.
+> - **Bộ Martin Luk P3 Quantum Upgrade Parity 1:1 (Stage-2 VCP + Qullamaggie Flag + Adaptive ER20 + Zero-Risk Pyramid 2X):** `92039–92047` (`bots/MartinLuk_P3_Upgrade_92039/` & `MartinLuk_P3_AllCombos_ReadyToRun_MT5.zip`). *(Kèm chỉ báo vùng giá NAS100 phiên tối VN không mũi tên tại `indicators/NAS100_Evening_VN_Zones/` & `NAS100_Evening_Zones_Indicator_And_Playbook.zip`)*.
+> - Mọi bot **tạo mới tiếp theo trong Antigravity** bắt đầu cấp từ **`92048` trở lên** để bảo đảm 0% trùng lặp.
+
+---
+
+## 0C. BỘ MARTIN LUK P3 QUANTUM UPGRADE PARITY 1:1 (MAGIC `92039` – `92047`) & SIÊU FLAGSHIP `C9-A` / `C9-B`
+
+> **Nguồn kiểm định:** Chiến dịch nâng cấp sâu theo tư liệu Martin Luk P3 (`1,120` cấu hình M1-Exact trên 40 file Pure UTC Vantage Markets `data/csv_12m/*.csv.gz`, 5 cặp × 5 TF `M5–H1`; loại Warmup 30d; IS 6M `12/2025–06/2026` vs OOS 6M `06/2026–12/2026`; Zero OOS-Leak; Stress 1.5x; **Fragility chuẩn ±15% `1.49–3.37` & vượt luôn mốc cực đại ±35% `1.31–6.18`**; `exTop2 / OOSx1`; MC 1,000; Swap 1.80x Dual-Leg & Weekend Gap thực tế; chuẩn hiển thị `Avg RR`). **9/9 file `.mq5` độc lập & 130/130 file `.mq5` trong `MartinLuk_P3_AllCombos_ReadyToRun_MT5.zip` PASS 100% Static Audit (`0 iATR()`, `0` trùng Magic)**.
+> - **Cơ chế nâng cấp đã kiểm chứng PASS vs FAIL:** **PASS** `Zero-Risk Dual-Leg Winner Pyramiding 2X` (trên Trend Leaders XAU/NAS, đẩy `Avg RR` lên `9.34x`), `Adaptive 2-Engine ER20 Switcher`, `Minervini Stage-2 VCP`, `Qullamaggie Flag`, và `Portfolio-Level Causal DD Throttle` (`InpEnableDdThrottle`). **FAIL (đã loại sạch):** `Single-Bot Progressive Exposure` (`0/11`), `Cross-Asset D1 RS Filter` (`3/9`), `P3_M5_EP_TightFlag` (rớt cả ở `±15%`), và 3 cặp FX Majors (`EURUSD/GBPUSD/USDJPY` = `0/660`).
+> - **Yêu cầu tài khoản Swing + Swap-Free:** Các bot giữ lệnh theo `D1EMA9` & `PYRAMID_2X` (`92039, 92043, 92045, 92046`) có lệnh runner qua cuối tuần (`Worst Weekend Gap -7.87R` đến `-8.78R`) → **BẮT BUỘC dùng TK Swing + Swap-Free**, tách bạch tuyệt đối 3 bot Cá Nhân (`92045–92047`) khỏi TK Quỹ.
+
+### 0C.1. Sổ Cái 9 Bot Martin Luk P3 Quantum Upgrade (`bots/MartinLuk_P3_Upgrade_92039/`)
+
+| Magic | Bot ID | Phân Loại | Cặp / TF | Kiến Trúc Setup & Exit (RE / Pyr2X) | Risk Solo | Lệnh (Pyr) | WR / **Avg RR** | PF (IS / OOS) | Stress 1.5x / **±15%** (Ref ±35%) | exTop2 / OOSx1 | Net 12M | MaxDD / Calmar / R² | Xanh | MC | Corr C8 / C6 | File `.mq5` |
+| :---: | :---: | :---: | :---: | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
+| `92039` | `P3_PROP_01` | **PROP ELITE** *(Swing)* | **XAUUSD M5** | `P3_M2_Qulla_Staircase_Flag` (`PYRAMID_2X_D1EMA9`) | 0.30% | 52 (13) | 25.0% / **14.00x** | **4.93** (5.44/**3.86**) | 4.97 / **3.37** *(6.18)* | **2.60** / 1.40 | **+51.0%** | **-1.98% / 25.8** / 83.1% | 8/12 | 0.1% | **+0.132** / +0.089 | `01_Prop_Elite/P3_PROP_01_PROP_M92039_XAUUSD_M5_P3_M2_Qulla_Staircase_Flag_PYRAMID_2X_D1EMA9.mq5` |
+| `92040` | `P3_PROP_02` | **PROP ELITE** | **NAS100 M10** | `P3_M4_Minervini_Sweep_VCP` (`ML_FIXED_8R`, RE=1) | 0.40% | 34 (0) | 29.4% / **7.94x** | **3.31** (3.97/2.65) | 2.86 / **2.44** *(1.98)* | **2.65 / 1.99** | **+24.4%** | **-2.00% / 12.2 / 96.1%** | 6/12 | **0.0%** | **+0.159** / +0.168 | `01_Prop_Elite/P3_PROP_02_PROP_M92040_NAS100_M10_P3_M4_Minervini_Sweep_VCP_ML_FIXED_8R.mq5` |
+| `92041` | `P3_PROP_03` | **PROP ELITE** | **NAS100 M5** | `P3_M1_Minervini_Stage2_VCP` (`PYRAMID_2X_8R`) | 0.18% | 243 (75) | 15.6% / **10.03x** | **1.93** (1.75/**2.12**) | 1.72 / **1.49** *(1.31)* | 1.77 / **1.97** | **+35.7%** | -3.22% / 11.1 / **96.1%** | **10/12** | 0.3% | +0.343 / +0.296 | `01_Prop_Elite/P3_PROP_03_PROP_M92041_NAS100_M5_P3_M1_Minervini_Stage2_VCP_PYRAMID_2X_8R.mq5` |
+| `92042` | `P3_PROP_04` | **PROP ELITE** | **XAUUSD M15** | `P3_M3_Adaptive_Regime_Switch` (`PYRAMID_2X_8R`) | 0.22% | 132 (36) | 17.4% / **9.71x** | **2.18** (2.26/**2.12**) | 2.18 / **1.92** *(2.20)* | 1.86 / **1.87** | **+28.6%** | -3.32% / 8.6 / 76.3% | **10/12** | 0.2% | +0.391 / +0.388 | `01_Prop_Elite/P3_PROP_04_PROP_M92042_XAUUSD_M15_P3_M3_Adaptive_Regime_Switch_PYRAMID_2X_8R.mq5` |
+| `92043` | `P3_PROP_05` | **PROP ELITE** *(Swing)* | **NAS100 M15** | `P3_M3_Adaptive_Regime_Switch` (`VID1_TRIM_D1EMA9`, RE=1) | 0.22% | 76 (0) | 28.9% / **6.65x** | **2.71** (3.14/2.17) | 2.66 / **2.35** *(1.66)* | 1.62 / 1.43 | **+21.8%** | -3.42% / 6.4 / 89.1% | 7/12 | **0.0%** | **+0.207** / +0.165 | `01_Prop_Elite/P3_PROP_05_PROP_M92043_NAS100_M15_P3_M3_Adaptive_Regime_Switch_VID1_TRIM_D1EMA9.mq5` |
+| `92044` | `P3_PROP_06` | **PROP ELITE** | **NAS100 M15** | `P3_M1_Minervini_Stage2_VCP` (`ML_FIXED_8R`, RE=1) | 0.25% | 98 (0) | 20.4% / **7.95x** | **2.04** (1.94/**2.17**) | 2.04 / **1.67** *(1.42)* | 1.83 / **1.93** | **+22.1%** | -3.46% / 6.4 / 91.5% | 9/12 | 0.5% | +0.279 / +0.244 | `01_Prop_Elite/P3_PROP_06_PROP_M92044_NAS100_M15_P3_M1_Minervini_Stage2_VCP_ML_FIXED_8R.mq5` |
+| `92045` | `P3_PERS_01` | **PERSONAL** *(Swing)* | **XAUUSD M5** | `P3_M3_Adaptive_Regime_Switch` (`PYRAMID_2X_D1EMA9`) | 0.25% | 162 (45) | 21.0% / **10.61x** | **3.04** (4.18/1.91) | 3.01 / **2.83** *(2.79)* | 2.34 / 1.23 | **+76.0%** | -5.50% / **13.8** / 56.9% | 8/12 | 4.2% | +0.340 / +0.336 | `02_Personal_Growth/P3_PERS_01_PERS_M92045_XAUUSD_M5_P3_M3_Adaptive_Regime_Switch_PYRAMID_2X_D1EMA9.mq5` |
+| `92046` | `P3_PERS_02` | **PERSONAL** *(Swing)* | **XAUUSD M10** | `P3_M3_Adaptive_Regime_Switch` (`PYRAMID_2X_D1EMA9`) | 0.30% | 104 (32) | 25.0% / **10.03x** | **3.48** (3.58/**3.37**) | 3.39 / **3.23** *(3.16)* | 1.59 / 1.47 | **+64.6%** | -5.29% / **12.2** / 65.3% | 7/12 | 7.8% | +0.289 / +0.286 | `02_Personal_Growth/P3_PERS_02_PERS_M92046_XAUUSD_M10_P3_M3_Adaptive_Regime_Switch_PYRAMID_2X_D1EMA9.mq5` |
+| `92047` | `P3_PERS_03` | **PERSONAL** | **XAUUSD H1** | `P3_M3_Adaptive_Regime_Switch` (`SLIDE_RUNNER_EMA20`, RE=1) | 0.45% | 89 (0) | 40.4% / **3.21x** | **2.18** (2.60/1.86) | 2.17 / **1.98** *(2.44)* | 1.69 / 1.38 | **+31.4%** | -5.41% / 5.8 / 73.5% | 7/12 | 1.1% | +0.471 / +0.467 | `02_Personal_Growth/P3_PERS_03_PERS_M92047_XAUUSD_H1_P3_M3_Adaptive_Regime_Switch_SLIDE_RUNNER_EMA20.mq5` |
+
+### 0C.2. Sổ Cái Toàn Bộ 10 Danh Mục Combo Trong `MartinLuk_P3_AllCombos_ReadyToRun_MT5.zip` (Thả Thẳng MT5)
+
+| Thư Mục Trong ZIP (`MartinLuk_P3_AllCombos_ReadyToRun_MT5.zip`) | Thành Phần | Risk/Bot & DD Throttle (Khóa Sẵn) | Lệnh | WR / **Avg RR** | PF (IS/OOS) | Lãi Kép (Tuyến Tính) | MaxDD / WDay | Calmar / R² | Xanh | FTMO Roll (+10%/Med) | MC Ruin | Khuyến Nghị |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
+| **`11_Combo_C9_B_C8_PLUS_P3_22_R0.12/`** *(FLAGSHIP SỐ 1)* | **C8 (19 bot)** + **3 Vệ tinh P3** (`92039, 92040, 92043`) | **0.12%** (OFF) | 2,116 | 36.8% / **3.19x** | **2.41** (2.63/2.21) | **+475.4%** (+176.6%) | **-3.33% / -1.45%** | **142.7** / 96.1% | **12/12** | **100%** (16x / 21d) | **0.00%** | **FLAGSHIP QUỸ SWING SỐ 1** |
+| **`10_Combo_C9_A_C6_PLUS_P3_19_R0.14/`** | **C6 (16 bot)** + **3 Vệ tinh P3** (`92039, 92040, 92043`) | **0.14%** (OFF) | 1,815 | 36.2% / **3.11x** | **2.40** (2.60/2.23) | **+433.3%** (+169.2%) | **-3.57% / -1.55%** | **121.3** / 95.9% | **12/12** | **100%** (15x / 22d) | **0.00%** | **Thay thế C8 (19 bot mượt hơn)** |
+| **`03_Combo_NEW_P3_PROP_SAFE_R0.14/`** | 6 Bot P3 Prop (`92039–92044`) | **0.14%** (OFF) | 635 | 19.8% / **9.34x** | **2.39** (2.51/2.25) | **+149.8%** (+93.2%) | **-4.04% / -1.55%** | 37.0 / **97.4%** | 11/12 | **100%** (8x / 39d) | **0.00%** | TK Quỹ Live P3 thuần |
+| **`04_Combo_NEW_P3_PROP_ELITE_R0.16/`** | 6 Bot P3 Prop (`92039–92044`) | **0.16%** (OFF) | 635 | 19.8% / **9.34x** | **2.39** (2.51/2.25) | **+183.9%** (+106.5%) | -4.61% / -1.77% | 39.9 / **97.2%** | 11/12 | **100%** (9x / 34d) | **0.00%** | Bộ P3 Prop chuẩn |
+| **`05_Combo_NEW_P3_PROP_FASTPASS_R0.22/`** | 6 Bot P3 Prop (`92039–92044`) | **0.22%** (**Throttle -2.2%**) | 635 | 19.8% / **9.34x** | **2.39** (2.51/2.25) | **+228.3%** *(Fixed +315.5%)* | **-4.32%** *(Fixed -6.28%)* | **52.8** *(Fixed 50.2)* | 11/12 | **100%** (13x / 28d) | **0.70%** | Thi Quỹ FastPass P3 |
+| **`06_Combo_NEW_P3_PERSONAL_BAL_R0.22/`** | Trọn 9 Bot P3 (`92039–92047`) | **0.22%** (**Throttle -3.5%**) | 990 | 22.4% / **8.62x** | **2.59** (2.90/2.27) | **+772.7%** *(~8.7x; Lin +252.5%)* | **-6.75%** *(cứu -3.36pp)* | **114.5** *(OOS +129.2%)* | **12/12** | *(Chỉ TK Cá Nhân)* | 1.60% | **TK Cá Nhân Tăng Trưởng Số 1** |
+| **`07_Combo_NEW_P3_PERSONAL_TURBO_R0.30/`** | Trọn 9 Bot P3 (`92039–92047`) | **0.30%** (**Throttle -4.5%**) | 990 | 22.4% / **8.62x** | **2.59** (2.90/2.27) | **+1,703.2%** *(Lin +344.4%)* | **-9.10%** *(cứu -4.45pp)* | **187.2** *(OOS +196.9%)* | **12/12** | *(Chỉ TK Cá Nhân)* | 15.50% | **TK Cá Nhân Turbo (Chú ý MaxLot)** |
+| `02_Combo_OLD_ML_MASTER_9_PROP_R0.18/` | 9 Bot ML cũ (`92023–25,29–34`) | **0.18%** | 869 | 28.9% / 5.64x | 2.33 (2.51/2.13) | +322.7% (+146.8%) | -4.08% / -1.81% | 79.1 / 98.1% | 12/12 | 100% (12x / 22d) | 0.00% | Benchmark ML cũ (100% PASS ±15%) |
+| `08_Combo_BENCH_C6_16_R0.16/` | 16 Bot C6 Ultimate | **0.16%** | 1,653 | 37.0% / 2.67x | 2.22 (2.29/2.17) | +326.8% (+146.3%) | -3.31% / -1.77% | 98.9 / 94.8% | 12/12 | 100% (13x / 25d) | 0.00% | Benchmark C6 cổ điển |
+| `09_Combo_BENCH_C8_19_R0.14/` | 19 Bot C8 Ultimate | **0.14%** | 1,954 | 37.6% / 2.83x | 2.27 (2.40/2.16) | +413.2% (+164.9%) | -3.45% / -1.55% | 119.7 / 95.2% | 12/12 | 100% (14x / 21d) | 0.00% | Benchmark C8 cũ |
 
 ---
 

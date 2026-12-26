@@ -1,0 +1,108 @@
+[
+  {
+    "id": "keepDays",
+    "name": "Số Phiên Tối VN Hiển Thị",
+    "type": "int",
+    "defval": 5,
+    "min": 1,
+    "max": 15,
+    "step": 1
+  },
+  {
+    "id": "showMacroBox",
+    "name": "1) Hộp NY Macro 08:30–09:30 + Mid 50%",
+    "type": "bool",
+    "defval": true
+  },
+  {
+    "id": "showVwap0830",
+    "name": "2) NY 08:30 Anchored VWAP + ±1 Sigma",
+    "type": "bool",
+    "defval": true
+  },
+  {
+    "id": "showOnHL",
+    "name": "3) Thanh Khoản Đêm ONH / ONL (18h→08:30)",
+    "type": "bool",
+    "defval": true
+  },
+  {
+    "id": "showOr5Box",
+    "name": "4) Hộp Mở Cửa Cash OR5 (09:30–09:35 NY)",
+    "type": "bool",
+    "defval": true
+  },
+  {
+    "id": "showPdVaPdc",
+    "name": "5) Vùng Giá Trị PD-VAH/POC/VAL + PDC 16h",
+    "type": "bool",
+    "defval": true
+  },
+  {
+    "id": "showFreshFvg",
+    "name": "6) Ô Fresh FVG (08:30–10:30 NY, Tự Xóa)",
+    "type": "bool",
+    "defval": true
+  },
+  {
+    "id": "showAdrRails",
+    "name": "7) Cảnh Báo Kiệt Sức ADR14 (±0.85/±1.0)",
+    "type": "bool",
+    "defval": true
+  },
+  {
+    "id": "showHud",
+    "name": "Hiện Bảng Bối Cảnh Phiên Tối VN (HUD)",
+    "type": "bool",
+    "defval": true
+  },
+  {
+    "id": "macroColor",
+    "name": "Macro 08:30–09:30 Color",
+    "type": "color",
+    "defval": "#38bdf8",
+    "tab": "style"
+  },
+  {
+    "id": "vwapColor",
+    "name": "NY 08:30 VWAP Color",
+    "type": "color",
+    "defval": "#fbbf24",
+    "tab": "style"
+  },
+  {
+    "id": "onhColor",
+    "name": "ONH Resistance Color",
+    "type": "color",
+    "defval": "#f87171",
+    "tab": "style"
+  },
+  {
+    "id": "onlColor",
+    "name": "ONL Support Color",
+    "type": "color",
+    "defval": "#34d399",
+    "tab": "style"
+  },
+  {
+    "id": "or5Color",
+    "name": "Cash OR5 Box Color",
+    "type": "color",
+    "defval": "#a78bfa",
+    "tab": "style"
+  },
+  {
+    "id": "pdcColor",
+    "name": "PDC 16:00 Gap Magnet Color",
+    "type": "color",
+    "defval": "#f472b6",
+    "tab": "style"
+  },
+  {
+    "id": "adrColor",
+    "name": "ADR Exhaustion Rail Color",
+    "type": "color",
+    "defval": "#fb923c",
+    "tab": "style"
+  }
+]

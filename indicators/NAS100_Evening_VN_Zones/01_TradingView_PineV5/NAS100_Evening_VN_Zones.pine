@@ -1,0 +1,451 @@
+//@version=5
+// ============================================================================
+// NAS100 EVENING VN STRUCTURAL ZONES (08:30-12:00 NY | 19:30 DST / 20:30 STD VN)
+// BangFx Quant Lab — Pure Structural Levels & Zones (ZERO Buy/Sell Arrows!)
+// Backed by 12M Real NAS100 Vantage M1-Exact Microstructure Study (IS & OOS):
+//   1. NY 08:30 Anchored VWAP +-1 Sigma (93.4% Touch | 56.7% React | 142.3pt AvgRev)
+//   2. NY Pre-Market Macro Box 08:30-09:30 NY (MacHi/Mid/Lo | 81.0% Judas to Mid!)
+//   3. Overnight Liquidity Rails ONH/ONL 18:00->08:30 NY (ONL 50.7% React | 100% Break if ONR<0.35 ADR)
+//   4. NY Cash OR5 Box 09:30-09:35 NY (86.0% Touch | 36.8% SwpRec | 30.5% BrkCont)
+//   5. Previous Day Value Area Proxy (PD-VAH/POC/VAL) + Prior 16:00 RTH Close (PDC Gap Magnet: 68.6% Fill <0.25 ADR)
+//   6. Fresh Displacement FVG (08:30-10:30 NY, auto-pruned on mitigation) + ADR14 Exhaustion Rails
+// ============================================================================
+indicator("NAS100 Evening VN Structural Zones [BangFx Quant]", shorttitle="NAS100 Eve VN Zones", overlay=true, max_boxes_count=180, max_lines_count=220, max_labels_count=120)
+
+// ─── INPUTS ───
+grpCore = "1. Khung Gio & Performance"
+calcBars     = input.int(1500, "Calculated Bars Window (Chong Timeout)", minval=300, maxval=5000, group=grpCore)
+keepDays     = input.int(5,    "So Phien Toi Gan Nhat Can Hien Thi", minval=1, maxval=15, group=grpCore)
+showHud      = input.bool(true, "Hien Bang Boi Canh Phien Toi VN (HUD)", group=grpCore)
+
+grpZones = "2. Cac Lop Duong & O Vung Chinh (Da Kiem Chung 12M)"
+showMacroBox = input.bool(true,  "1) Hop NY Macro 08:30-09:30 (19:30/20:30 VN) + Mid 50%", group=grpZones)
+showVwap0830 = input.bool(true,  "2) NY 08:30 Anchored VWAP + Dai +-1 Sigma", group=grpZones)
+showOnHL     = input.bool(true,  "3) Thanh Khoan Dem ONH / ONL (18:00->08:30 NY)", group=grpZones)
+showOr5Box   = input.bool(true,  "4) Hop Mo Cua Cash OR5 (09:30-09:35 NY)", group=grpZones)
+showPdVaPdc  = input.bool(true,  "5) Vung Gia Tri Hom Truoc (PD-VAH/POC/VAL) + PDC 16:00", group=grpZones)
+showFreshFvg = input.bool(true,  "6) O FVG Tuoi Trong 08:30-10:30 NY (Tu Xoa Khi Lap)", group=grpZones)
+showAdrRails = input.bool(true,  "7) Canh Bao Kiet Suc ADR(14) (+-0.85 / +-1.00 ADR)", group=grpZones)
+showRawPdhl  = input.bool(false, "Tuy chon: Hien PDH/PDL Tho (Tat Mac Dinh De Gon)", group=grpZones)
+
+grpSty = "3. Mau Sac & Do Trong Suot"
+colMacro     = input.color(color.new(#38bdf8, 86), "Mau Hop Macro 08:30-09:30", group=grpSty)
+colMacroBdr  = input.color(color.new(#38bdf8, 25), "Vien Hop Macro", group=grpSty)
+colVwap      = input.color(#fbbf24,                "Mau NY 08:30 VWAP", group=grpSty)
+colVwapSd    = input.color(color.new(#fbbf24, 65), "Mau Dai +-1 Sigma VWAP", group=grpSty)
+colOnh       = input.color(color.new(#f87171, 15), "Mau ONH (Thanh khoan Tren)", group=grpSty)
+colOnl       = input.color(color.new(#34d399, 15), "Mau ONL (Thanh khoan Duoi)", group=grpSty)
+colOr5       = input.color(color.new(#a78bfa, 82), "Mau Hop Cash OR5 09:30-09:35", group=grpSty)
+colPdVa      = input.color(color.new(#94a3b8, 90), "Mau Hop PD Value Area", group=grpSty)
+colPdc       = input.color(color.new(#f472b6, 15), "Mau PDC 16:00 (Nam Cham Gap)", group=grpSty)
+colFvgBull   = input.color(color.new(#10b981, 82), "Mau Fresh FVG Tang", group=grpSty)
+colFvgBear   = input.color(color.new(#ef4444, 82), "Mau Fresh FVG Giam", group=grpSty)
+colAdr       = input.color(color.new(#fb923c, 35), "Mau Canh Bao ADR Exhaustion", group=grpSty)
+
+// ─── PERFORMANCE GATE & CAUSAL HTF METRICS (ZERO LOOKAHEAD!) ───
+inCalcWin = bar_index >= (last_bar_index - calcBars)
+adr14Raw  = request.security(syminfo.tickerid, "D", ta.sma(high - low, 14)[1], lookahead=barmerge.lookahead_off)
+pdHigh    = request.security(syminfo.tickerid, "D", high[1], lookahead=barmerge.lookahead_off)
+pdLow     = request.security(syminfo.tickerid, "D", low[1],  lookahead=barmerge.lookahead_off)
+adr14     = nz(adr14Raw, 300.0)
+atr14     = ta.atr(14)
+
+// ─── EXACT AMERICA/NEW_YORK CLOCK (AUTO US DST!) ───
+nyYr   = year(time, "America/New_York")
+nyMo   = month(time, "America/New_York")
+nyDy   = dayofmonth(time, "America/New_York")
+nyHr   = hour(time, "America/New_York")
+nyMn   = minute(time, "America/New_York")
+nyMod  = nyHr * 60 + nyMn
+nyKey  = nyYr * 10000 + nyMo * 100 + nyDy
+isNewNyDay = nyKey != nz(nyKey[1], -1)
+
+// Exact US DST detection (compare UTC hour vs NY hour: diff=4 -> Summer DST 19:30 VN; diff=5 -> Winter STD 20:30 VN)
+utcHr  = hour(time, "UTC")
+nyDiff = (utcHr - nyHr + 24) % 24
+isDst  = nyDiff == 4
+
+// Key NY Evening Session Flags
+inPreNy     = nyMod < 510                          // 00:00 - 08:30 NY
+inMacroWin  = nyMod >= 510 and nyMod < 570         // 08:30 - 09:30 NY (VN 19:30/20:30)
+inOr5Win    = nyMod >= 570 and nyMod < 575         // 09:30 - 09:35 NY (VN 20:30/21:30)
+inFvgWin    = nyMod >= 510 and nyMod < 630         // 08:30 - 10:30 NY
+inPrimeEve  = nyMod >= 510 and nyMod < 720         // 08:30 - 12:00 NY (VN Prime Evening!)
+inRth       = nyMod >= 570 and nyMod < 960         // 09:30 - 16:00 NY
+inPostRth   = nyMod >= 960                         // 16:00 - 23:59 NY
+
+// ─── TRACKERS: PREVIOUS DAY VALUE AREA, RTH 16:00 CLOSE & OVERNIGHT ONH/ONL ───
+var float curDayOpen  = float(na)
+var float curDayHi    = float(na)
+var float curDayLo    = float(na)
+var float curRthClose = float(na)
+var float curPostHi   = float(na)
+var float curPostLo   = float(na)
+var float curDayPV    = 0.0
+var float curDayP2V   = 0.0
+var float curDayV     = 0.0
+
+var float prevPdc     = float(na)
+var float prevPoc     = float(na)
+var float prevVah     = float(na)
+var float prevVal     = float(na)
+var float prevPostHi  = float(na)
+var float prevPostLo  = float(na)
+
+var float onh         = float(na)
+var float onl         = float(na)
+var float onhLock     = float(na)
+var float onlLock     = float(na)
+var bool  onLocked    = false
+
+var float macHi       = float(na)
+var float macLo       = float(na)
+var int   macStartBar = int(na)
+
+var float or5Hi       = float(na)
+var float or5Lo       = float(na)
+var int   or5StartBar = int(na)
+var float cashOpenPx  = float(na)
+
+// NY 08:30 Anchored VWAP + Sigma
+var float vwPV        = 0.0
+var float vwP2V       = 0.0
+var float vwV         = 0.0
+var bool  vwActive    = false
+
+// FIFO Object Pools (strictly bounded << 500)
+var box[]   boxPool   = array.new_box()
+var line[]  linePool  = array.new_line()
+var label[] lblPool   = array.new_label()
+
+var box[]   fvgBoxes  = array.new_box()
+var bool[]  fvgBull   = array.new_bool()
+var float[] fvgTop    = array.new_float()
+var float[] fvgBot    = array.new_float()
+
+f_pushBox(box b, int maxN) =>
+    array.push(boxPool, b)
+    if array.size(boxPool) > maxN
+        box oldB = array.shift(boxPool)
+        box.delete(oldB)
+
+f_pushLine(line ln, int maxN) =>
+    array.push(linePool, ln)
+    if array.size(linePool) > maxN
+        line oldL = array.shift(linePool)
+        line.delete(oldL)
+
+f_pushLbl(label lb, int maxN) =>
+    array.push(lblPool, lb)
+    if array.size(lblPool) > maxN
+        label oldLb = array.shift(lblPool)
+        label.delete(oldLb)
+
+// Active Drawing Handles for Current Session
+var box   curMacBox   = box(na)
+var line  curMacMid   = line(na)
+var box   curOr5Box   = box(na)
+var line  curOnhLn    = line(na)
+var line  curOnlLn    = line(na)
+var label curOnhLbl   = label(na)
+var label curOnlLbl   = label(na)
+var box   curPdVaBox  = box(na)
+var line  curPdPocLn  = line(na)
+var line  curPdcLn    = line(na)
+var label curPdcLbl   = label(na)
+var line  curAdrHi1   = line(na)
+var line  curAdrLo1   = line(na)
+var line  curAdrHi2   = line(na)
+var line  curAdrLo2   = line(na)
+var line  curPdhLn    = line(na)
+var line  curPdlLn    = line(na)
+
+// Day Rollover Update
+if isNewNyDay
+    if not na(curDayOpen) and curDayV > 0.0
+        prevPdc    := nz(curRthClose, close[1])
+        float dMean = curDayPV / curDayV
+        float dVar  = math.max(0.0, (curDayP2V / curDayV) - dMean * dMean)
+        float dStd  = math.sqrt(dVar)
+        prevPoc    := dMean
+        prevVah    := math.min(nz(curDayHi, dMean + dStd), dMean + dStd)
+        prevVal    := math.max(nz(curDayLo, dMean - dStd), dMean - dStd)
+        prevPostHi := curPostHi
+        prevPostLo := curPostLo
+
+    curDayOpen  := open
+    curDayHi    := high
+    curDayLo    := low
+    curRthClose := float(na)
+    curPostHi   := float(na)
+    curPostLo   := float(na)
+    curDayPV    := 0.0
+    curDayP2V   := 0.0
+    curDayV     := 0.0
+
+    onh         := not na(prevPostHi) ? math.max(high, prevPostHi) : high
+    onl         := not na(prevPostLo) ? math.min(low,  prevPostLo) : low
+    onhLock     := float(na)
+    onlLock     := float(na)
+    onLocked    := false
+    macHi       := float(na)
+    macLo       := float(na)
+    macStartBar := int(na)
+    or5Hi       := float(na)
+    or5Lo       := float(na)
+    or5StartBar := int(na)
+    cashOpenPx  := float(na)
+    vwActive    := false
+    vwPV        := 0.0
+    vwP2V       := 0.0
+    vwV         := 0.0
+
+    curMacBox   := box(na)
+    curMacMid   := line(na)
+    curOr5Box   := box(na)
+    curOnhLn    := line(na)
+    curOnlLn    := line(na)
+    curOnhLbl   := label(na)
+    curOnlLbl   := label(na)
+    curPdVaBox  := box(na)
+    curPdPocLn  := line(na)
+    curPdcLn    := line(na)
+    curPdcLbl   := label(na)
+    curAdrHi1   := line(na)
+    curAdrLo1   := line(na)
+    curAdrHi2   := line(na)
+    curAdrLo2   := line(na)
+    curPdhLn    := line(na)
+    curPdlLn    := line(na)
+else
+    curDayHi := math.max(nz(curDayHi, high), high)
+    curDayLo := math.min(nz(curDayLo, low),  low)
+
+// Accumulate full-day weighted stats for Next Day's Value Area (causal!)
+tpNow = (high + low + close) / 3.0
+vNow  = math.max(1.0, nz(volume, 1.0))
+curDayPV  += tpNow * vNow
+curDayP2V += tpNow * tpNow * vNow
+curDayV   += vNow
+
+if inRth
+    curRthClose := close
+if inPostRth
+    curPostHi := na(curPostHi) ? high : math.max(curPostHi, high)
+    curPostLo := na(curPostLo) ? low  : math.min(curPostLo, low)
+
+// Pre-NY Overnight Range update (00:00 -> 08:30 NY)
+if inPreNy
+    onh := na(onh) ? high : math.max(onh, high)
+    onl := na(onl) ? low  : math.min(onl, low)
+
+// Start of VN Evening Session (08:30 NY = 19:30 DST / 20:30 STD VN!)
+startEvening = inPrimeEve and not inPrimeEve[1]
+if startEvening
+    onhLock     := onh
+    onlLock     := onl
+    onLocked    := true
+    macHi       := high
+    macLo       := low
+    macStartBar := bar_index
+    vwActive    := true
+    vwPV        := tpNow * vNow
+    vwP2V       := tpNow * tpNow * vNow
+    vwV         := vNow
+
+    if inCalcWin
+        int maxObjs = keepDays * 14
+        if showMacroBox
+            curMacBox := box.new(bar_index, macHi, bar_index + 1, macLo, bgcolor=colMacro, border_color=colMacroBdr, border_width=1)
+            f_pushBox(curMacBox, maxObjs)
+            curMacMid := line.new(bar_index, (macHi + macLo) * 0.5, bar_index + 1, (macHi + macLo) * 0.5, color=colMacroBdr, style=line.style_dashed, width=1)
+            f_pushLine(curMacMid, maxObjs)
+        if showOnHL and not na(onhLock) and not na(onlLock)
+            curOnhLn  := line.new(bar_index, onhLock, bar_index + 1, onhLock, color=colOnh, style=line.style_solid, width=2)
+            curOnlLn  := line.new(bar_index, onlLock, bar_index + 1, onlLock, color=colOnl, style=line.style_solid, width=2)
+            f_pushLine(curOnhLn, maxObjs)
+            f_pushLine(curOnlLn, maxObjs)
+            curOnhLbl := label.new(bar_index, onhLock, "ONH", style=label.style_label_left, color=color.new(#000000, 100), textcolor=colOnh, size=size.small)
+            curOnlLbl := label.new(bar_index, onlLock, "ONL", style=label.style_label_left, color=color.new(#000000, 100), textcolor=colOnl, size=size.small)
+            f_pushLbl(curOnhLbl, maxObjs)
+            f_pushLbl(curOnlLbl, maxObjs)
+        if showPdVaPdc and not na(prevVah) and not na(prevVal)
+            curPdVaBox := box.new(bar_index, prevVah, bar_index + 1, prevVal, bgcolor=colPdVa, border_color=color.new(#94a3b8, 60), border_style=line.style_dotted, border_width=1)
+            f_pushBox(curPdVaBox, maxObjs)
+            curPdPocLn := line.new(bar_index, prevPoc, bar_index + 1, prevPoc, color=color.new(#cbd5e1, 20), style=line.style_dotted, width=2)
+            f_pushLine(curPdPocLn, maxObjs)
+        if showPdVaPdc and not na(prevPdc)
+            curPdcLn  := line.new(bar_index, prevPdc, bar_index + 1, prevPdc, color=colPdc, style=line.style_dashed, width=1)
+            f_pushLine(curPdcLn, maxObjs)
+            curPdcLbl := label.new(bar_index, prevPdc, "PDC 16:00", style=label.style_label_left, color=color.new(#000000, 100), textcolor=colPdc, size=size.small)
+            f_pushLbl(curPdcLbl, maxObjs)
+        if showAdrRails and not na(curDayOpen) and adr14 > 0
+            curAdrHi1 := line.new(bar_index, curDayOpen + 0.85 * adr14, bar_index + 1, curDayOpen + 0.85 * adr14, color=colAdr, style=line.style_dotted, width=1)
+            curAdrLo1 := line.new(bar_index, curDayOpen - 0.85 * adr14, bar_index + 1, curDayOpen - 0.85 * adr14, color=colAdr, style=line.style_dotted, width=1)
+            curAdrHi2 := line.new(bar_index, curDayOpen + 1.00 * adr14, bar_index + 1, curDayOpen + 1.00 * adr14, color=color.new(#ef4444, 25), style=line.style_dashed, width=1)
+            curAdrLo2 := line.new(bar_index, curDayOpen - 1.00 * adr14, bar_index + 1, curDayOpen - 1.00 * adr14, color=color.new(#ef4444, 25), style=line.style_dashed, width=1)
+            f_pushLine(curAdrHi1, maxObjs)
+            f_pushLine(curAdrLo1, maxObjs)
+            f_pushLine(curAdrHi2, maxObjs)
+            f_pushLine(curAdrLo2, maxObjs)
+        if showRawPdhl and not na(pdHigh) and not na(pdLow)
+            curPdhLn := line.new(bar_index, pdHigh, bar_index + 1, pdHigh, color=color.new(#64748b, 40), style=line.style_dotted, width=1)
+            curPdlLn := line.new(bar_index, pdLow,  bar_index + 1, pdLow,  color=color.new(#64748b, 40), style=line.style_dotted, width=1)
+            f_pushLine(curPdhLn, maxObjs)
+            f_pushLine(curPdlLn, maxObjs)
+else if vwActive and nyMod >= 510 and nyMod < 960
+    vwPV  += tpNow * vNow
+    vwP2V += tpNow * tpNow * vNow
+    vwV   += vNow
+
+// Update NY 08:30-09:30 Macro Box during its 1-hour formation
+if inMacroWin and not startEvening
+    macHi := math.max(nz(macHi, high), high)
+    macLo := math.min(nz(macLo, low),  low)
+    if not na(curMacBox)
+        box.set_top(curMacBox, macHi)
+        box.set_bottom(curMacBox, macLo)
+    if not na(curMacMid)
+        float mm = (macHi + macLo) * 0.5
+        line.set_y1(curMacMid, mm)
+        line.set_y2(curMacMid, mm)
+
+// Start & Update NY Cash OR5 Box (09:30-09:35 NY)
+startOr5 = inOr5Win and not inOr5Win[1]
+if startOr5
+    or5Hi       := high
+    or5Lo       := low
+    or5StartBar := bar_index
+    cashOpenPx  := open
+    if inCalcWin and showOr5Box
+        curOr5Box := box.new(bar_index, or5Hi, bar_index + 1, or5Lo, bgcolor=colOr5, border_color=color.new(#a78bfa, 20), border_width=1)
+        f_pushBox(curOr5Box, keepDays * 14)
+else if inOr5Win and not na(or5Hi)
+    or5Hi := math.max(or5Hi, high)
+    or5Lo := math.min(or5Lo, low)
+    if not na(curOr5Box)
+        box.set_top(curOr5Box, or5Hi)
+        box.set_bottom(curOr5Box, or5Lo)
+
+// Extend active Evening Structural Lines & Boxes across Prime VN Evening (08:30 - 12:00 NY)
+if inPrimeEve and inCalcWin
+    if not na(curMacBox)
+        box.set_right(curMacBox, bar_index)
+    if not na(curMacMid)
+        line.set_x2(curMacMid, bar_index)
+    if not na(curOr5Box)
+        box.set_right(curOr5Box, bar_index)
+    if not na(curOnhLn)
+        line.set_x2(curOnhLn, bar_index)
+        label.set_x(curOnhLbl, bar_index)
+    if not na(curOnlLn)
+        line.set_x2(curOnlLn, bar_index)
+        label.set_x(curOnlLbl, bar_index)
+    if not na(curPdVaBox)
+        box.set_right(curPdVaBox, bar_index)
+    if not na(curPdPocLn)
+        line.set_x2(curPdPocLn, bar_index)
+    if not na(curPdcLn)
+        line.set_x2(curPdcLn, bar_index)
+        label.set_x(curPdcLbl, bar_index)
+    if not na(curAdrHi1)
+        line.set_x2(curAdrHi1, bar_index)
+        line.set_x2(curAdrLo1, bar_index)
+        line.set_x2(curAdrHi2, bar_index)
+        line.set_x2(curAdrLo2, bar_index)
+    if not na(curPdhLn)
+        line.set_x2(curPdhLn, bar_index)
+        line.set_x2(curPdlLn, bar_index)
+
+// ─── FRESH DISPLACEMENT FVG BOXES (08:30-10:30 NY, AUTO-PRUNED ON MITIGATION) ───
+if inCalcWin and showFreshFvg and barstate.isconfirmed
+    // Prune mitigated FVGs and extend active fresh ones
+    int fsz = array.size(fvgBoxes)
+    if fsz > 0
+        for idx = fsz - 1 to 0
+            box   fb = array.get(fvgBoxes, idx)
+            bool  ib = array.get(fvgBull,  idx)
+            float ft = array.get(fvgTop,   idx)
+            float fl = array.get(fvgBot,   idx)
+            bool mitigated = ib ? (close < fl) : (close > ft)
+            if mitigated or not inPrimeEve
+                box.set_right(fb, bar_index)
+                array.remove(fvgBoxes, idx)
+                array.remove(fvgBull,  idx)
+                array.remove(fvgTop,   idx)
+                array.remove(fvgBot,   idx)
+            else
+                box.set_right(fb, bar_index)
+
+    // Detect fresh displacement FVG strictly inside 08:30-10:30 NY
+    float fvgMin = math.max(atr14 * 0.45, adr14 * 0.05)
+    if inFvgWin and bar_index >= 2
+        if low > high[2] + fvgMin
+            box nb = box.new(bar_index - 2, low, bar_index + 1, high[2], bgcolor=colFvgBull, border_color=color.new(#10b981, 35), border_width=1)
+            f_pushBox(nb, keepDays * 14)
+            array.push(fvgBoxes, nb)
+            array.push(fvgBull,  true)
+            array.push(fvgTop,   low)
+            array.push(fvgBot,   high[2])
+        else if high < low[2] - fvgMin
+            box nb = box.new(bar_index - 2, low[2], bar_index + 1, high, bgcolor=colFvgBear, border_color=color.new(#ef4444, 35), border_width=1)
+            f_pushBox(nb, keepDays * 14)
+            array.push(fvgBoxes, nb)
+            array.push(fvgBull,  false)
+            array.push(fvgTop,   low[2])
+            array.push(fvgBot,   high)
+
+// ─── PLOT NY 08:30 ANCHORED VWAP +-1 SIGMA ───
+vwMean = (vwActive and vwV > 0.0 and inPrimeEve) ? (vwPV / vwV) : float(na)
+vwSd   = (vwActive and vwV > 0.0 and inPrimeEve) ? math.sqrt(math.max(0.0, (vwP2V / vwV) - vwMean * vwMean)) : float(na)
+
+plot(showVwap0830 ? vwMean : float(na),         "NY 08:30 VWAP", color=colVwap,   linewidth=2, style=plot.style_linebr)
+plot(showVwap0830 ? vwMean + vwSd : float(na),  "VWAP +1 Sigma", color=colVwapSd, linewidth=1, style=plot.style_linebr)
+plot(showVwap0830 ? vwMean - vwSd : float(na),  "VWAP -1 Sigma", color=colVwapSd, linewidth=1, style=plot.style_linebr)
+
+// ─── COMPACT EVENING VN CONTEXT HUD (PURE CONTEXT — NO BUY/SELL SIGNALS!) ───
+var table hud = table.new(position.top_right, 2, 7, bgcolor=color.new(#0b1222, 10), border_color=color.new(#334155, 30), border_width=1)
+if barstate.islast and showHud
+    string dstStr   = isDst ? "MUÀ HÈ (US DST) • Mở 19:30 VN" : "MÙA ĐÔNG (STD) • Mở 20:30 VN"
+    string phaseStr = nyMod >= 510 and nyMod < 555 ? "08:30 MACRO NEWS" :
+                      nyMod >= 555 and nyMod < 570 ? "09:15 DEAD ZONE (Đợi 09:30!)" :
+                      nyMod >= 570 and nyMod < 600 ? "09:30 CASH OPEN (JUDAS WINDOW)" :
+                      nyMod >= 600 and nyMod < 720 ? "10:00-12:00 PRIME EXPANSION" : "NGOÀI PHIÊN TỐI VN"
+    color  phaseCol = nyMod >= 555 and nyMod < 570 ? #f87171 : (inPrimeEve ? #34d399 : #94a3b8)
+
+    float onrVal    = (not na(onh) and not na(onl)) ? (onh - onl) : 0.0
+    float compPct   = adr14 > 0 ? (onrVal / adr14) : 0.0
+    string compStr  = compPct < 0.35 ? str.format("NÉN CHẶT ({0,number,0.00}x) → 100% Phá ONH/L", compPct) :
+                      compPct < 0.60 ? str.format("TRUNG BÌNH ({0,number,0.00}x ADR)", compPct) :
+                                       str.format("KIỆT SỨC ({0,number,0.00}x) → Cẩn thận Chop", compPct)
+    color compCol   = compPct < 0.35 ? #34d399 : (compPct < 0.60 ? #fbbf24 : #fb923c)
+
+    float gapPts    = not na(prevPdc) ? (nz(cashOpenPx, close) - prevPdc) : 0.0
+    float gapAdr    = adr14 > 0 ? math.abs(gapPts) / adr14 : 0.0
+    string gapStr   = gapAdr < 0.25 ? str.format("{0,number,+0.0;-0.0}pt (NHỎ → 68.6% Lấp Gap)", gapPts) :
+                      gapAdr < 0.55 ? str.format("{0,number,+0.0;-0.0}pt (VỪA → 27.6% Lấp)", gapPts) :
+                                      str.format("{0,number,+0.0;-0.0}pt (LỚN → 90.2% Trend-Go!)", gapPts)
+
+    float dayRng    = (not na(curDayHi) and not na(curDayLo)) ? (curDayHi - curDayLo) : 0.0
+    float adrUsed   = adr14 > 0 ? (dayRng / adr14 * 100.0) : 0.0
+    string adrStr   = str.format("{0,number,0.0}% ({1,number,0.0} / {2,number,0.0}pt)", adrUsed, dayRng, adr14)
+    color adrCol    = adrUsed >= 85.0 ? #f87171 : (adrUsed >= 65.0 ? #fbbf24 : #34d399)
+
+    string vwapBias = na(vwMean) ? "Chờ 08:30 NY" : (close > vwMean ? "TRÊN 08:30 VWAP (Ưu thế Mua)" : "DƯỚI 08:30 VWAP (Ưu thế Bán)")
+    color  vwapCol  = na(vwMean) ? #94a3b8 : (close > vwMean ? #34d399 : #f87171)
+
+    table.cell(hud, 0, 0, "NAS100 EVENING VN ZONES", text_color=#38bdf8, text_size=size.small, text_halign=text.align_left)
+    table.cell(hud, 1, 0, dstStr,                    text_color=#fbbf24, text_size=size.small, text_halign=text.align_right)
+    table.cell(hud, 0, 1, "Pha Phiên Tối",           text_color=#94a3b8, text_size=size.small, text_halign=text.align_left)
+    table.cell(hud, 1, 1, phaseStr,                  text_color=phaseCol, text_size=size.small, text_halign=text.align_right)
+    table.cell(hud, 0, 2, "Nén Đêm (ONR/ADR)",       text_color=#94a3b8, text_size=size.small, text_halign=text.align_left)
+    table.cell(hud, 1, 2, compStr,                   text_color=compCol, text_size=size.small, text_halign=text.align_right)
+    table.cell(hud, 0, 3, "Gap vs PDC 16:00",        text_color=#94a3b8, text_size=size.small, text_halign=text.align_left)
+    table.cell(hud, 1, 3, gapStr,                    text_color=#e2e8f0, text_size=size.small, text_halign=text.align_right)
+    table.cell(hud, 0, 4, "Biên Độ Ngày (ADR14)",    text_color=#94a3b8, text_size=size.small, text_halign=text.align_left)
+    table.cell(hud, 1, 4, adrStr,                    text_color=adrCol,  text_size=size.small, text_halign=text.align_right)
+    table.cell(hud, 0, 5, "Vị Thế 08:30 VWAP",       text_color=#94a3b8, text_size=size.small, text_halign=text.align_left)
+    table.cell(hud, 1, 5, vwapBias,                  text_color=vwapCol, text_size=size.small, text_halign=text.align_right)
+    table.cell(hud, 0, 6, "Thứ Trong Tuần",          text_color=#94a3b8, text_size=size.small, text_halign=text.align_left)
+    string dowNote = dayofweek(time, "America/New_York") == dayofweek.friday ? "Thứ 6 (21.6% Quét 2 Đầu!)" : (dayofweek(time, "America/New_York") == dayofweek.thursday ? "Thứ 5 (Biên Độ Lớn Nhất 391pt)" : "T2-T4 (Chuẩn)")
+    table.cell(hud, 1, 6, dowNote,                   text_color=#cbd5e1, text_size=size.small, text_halign=text.align_right)
