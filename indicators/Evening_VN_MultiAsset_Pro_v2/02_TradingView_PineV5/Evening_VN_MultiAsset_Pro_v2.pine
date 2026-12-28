@@ -1,0 +1,431 @@
+//@version=5
+indicator("Evening VN Multi-Asset Pro v2.0 (NAS100 & XAUUSD Zones + Live Entry/SL/TP)", shorttitle="EveVN Pro v2", overlay=true, max_boxes_count=350, max_lines_count=450, max_labels_count=250)
+
+// ============================================================================
+// 1. INPUTS (100% Synced with The Free Chart JS v2.0 & M1-Exact Backtest)
+// ============================================================================
+grp1 = "1. Tài Sản & Chiến Lược Phiên Tối VN"
+i_preset      = input.string("Auto (NAS100 & XAUUSD)", "Chế Độ Tài Sản / Chiến Lược",
+                 options=["Auto (NAS100 & XAUUSD)", "NAS100: VWAP PB + Macro Break (M15)", "NAS100: Chỉ VWAP Trend PB (M15)", "NAS100: Chỉ Macro Box Break (M15)", "XAUUSD: Judas Macro Reclaim (M10/M15)", "Chỉ Kẻ Vùng (Tắt Tín Hiệu)"], group=grp1)
+i_goldMonWed  = input.bool(true,  "XAUUSD: Chỉ đánh T2–T4 (Auto-OFF T5–T6)", group=grp1)
+i_eodMode     = input.string("15:50 NY (Thả BE/Trail)", "Giờ Đóng Lệnh Intraday",
+                 options=["15:50 NY (Thả BE/Trail)", "12:30 NY (Trước Giờ Ngủ VN)"], group=grp1)
+i_blockDz     = input.bool(true,  "Cấm Tín Hiệu NAS100 Vùng Chết 09:15–09:29 NY", group=grp1)
+i_tzShift     = input.int(0,      "Hiệu Chỉnh Múi Giờ Thủ Công (giờ, 0=Auto NY)", minval=-12, maxval=12, group=grp1)
+
+grp2 = "2. Tín Hiệu & Hộp Entry / SL / TP Động"
+i_showSig     = input.bool(true,  "Bật Tín Hiệu MUA / BÁN (0% Repaint)", group=grp2)
+i_showBoxes   = input.bool(true,  "Vẽ Đường/Hộp Entry, SL Động (BE/Trail), TP", group=grp2)
+i_slPadAtr    = input.float(0.22, "Đệm Stop Loss (x Wilder ATR14)", minval=0.10, maxval=0.60, step=0.02, group=grp2)
+
+grp3 = "3. Các Lớp Đường & Ô Vùng Cấu Trúc"
+i_showMacro   = input.bool(true,  "Vẽ Hộp Macro 08:30–09:30 NY", group=grp3)
+i_showVwap    = input.bool(true,  "Vẽ NY 08:30 Anchored VWAP ±1σ", group=grp3)
+i_showOnhl    = input.bool(true,  "Vẽ Khung Đêm ONH / ONL", group=grp3)
+i_showOr5     = input.bool(true,  "Vẽ Hộp Mở Cửa 09:30 NY (OR5)", group=grp3)
+i_showPdc     = input.bool(true,  "Vẽ Prior Day Close (PDC)", group=grp3)
+i_showDzBg    = input.bool(true,  "Tô Nền Cảnh Báo Vùng Chết 09:15–09:29 NY", group=grp3)
+i_showEma20   = input.bool(true,  "Vẽ EMA 20 (Trục Trailing SL)", group=grp3)
+i_showHud     = input.bool(true,  "Hiện Bảng HUD Thống Kê (Avg RR)", group=grp3)
+
+// ============================================================================
+// 2. SYMBOL DETECTION & EXACT NY / VN / UTC CLOCK
+// ============================================================================
+symUp   = str.upper(syminfo.ticker)
+isNas   = str.contains(symUp, "NAS") or str.contains(symUp, "US100") or str.contains(symUp, "NDX") or str.contains(symUp, "USTEC") or str.contains(symUp, "NQ")
+isGold  = str.contains(symUp, "XAU") or str.contains(symUp, "GOLD") or str.contains(symUp, "GC")
+isFx    = not isNas and not isGold and (str.contains(symUp, "EUR") or str.contains(symUp, "GBP") or str.contains(symUp, "JPY") or str.contains(symUp, "USD"))
+
+modeCode = i_preset == "Auto (NAS100 & XAUUSD)" ? (isNas ? "NAS_BOTH" : isGold ? "XAU_JUDAS" : "ZONES_ONLY") :
+           i_preset == "NAS100: VWAP PB + Macro Break (M15)" ? "NAS_BOTH" :
+           i_preset == "NAS100: Chỉ VWAP Trend PB (M15)" ? "NAS_VWAP" :
+           i_preset == "NAS100: Chỉ Macro Box Break (M15)" ? "NAS_MACRO" :
+           i_preset == "XAUUSD: Judas Macro Reclaim (M10/M15)" ? "XAU_JUDAS" : "ZONES_ONLY"
+
+eodNm = str.contains(i_eodMode, "12:30") ? 750 : 950
+
+// Exact NY time via IANA America/New_York (auto US DST!) + optional manual shift
+tAdj    = time + i_tzShift * 3600000
+nyH     = hour(tAdj, "America/New_York")
+nyM     = minute(tAdj, "America/New_York")
+nyMod   = nyH * 60 + nyM
+nyDowTv = dayofweek(tAdj, "America/New_York") // 1=Sun, 2=Mon .. 6=Fri, 7=Sat
+nyDow   = nyDowTv - 1 // MQL5 norm: 0=Sun, 1=Mon(T2)..5=Fri(T6)
+nyDateK = year(tAdj, "America/New_York") * 10000 + month(tAdj, "America/New_York") * 100 + dayofmonth(tAdj, "America/New_York")
+vnH     = hour(tAdj, "Asia/Ho_Chi_Minh")
+vnM     = minute(tAdj, "Asia/Ho_Chi_Minh")
+utcH    = hour(tAdj, "UTC")
+utcM    = minute(tAdj, "UTC")
+isDst   = ((utcH - nyH + 24) % 24) == 4
+newNyDay = ta.change(nyDateK) != 0
+
+// ============================================================================
+// 3. INDICATORS & CAUSAL HTF BIAS (barmerge.lookahead_off)
+// ============================================================================
+atr14 = ta.atr(14)
+ema9  = ta.ema(close, 9)
+ema20 = ta.ema(close, 20)
+ema50 = ta.ema(close, 50)
+
+f_htfBias(fL, sL) =>
+    ef = ta.ema(close, fL)
+    es = ta.ema(close, sL)
+    ef > es and close > es ? 1 : (ef < es and close < es ? -1 : 0)
+
+h1Bias = request.security(syminfo.tickerid, "60",  f_htfBias(20, 50)[1], barmerge.gaps_off, barmerge.lookahead_off)
+h4Bias = request.security(syminfo.tickerid, "240", f_htfBias(20, 50)[1], barmerge.gaps_off, barmerge.lookahead_off)
+d1Bias = request.security(syminfo.tickerid, "D",   f_htfBias(10, 20)[1], barmerge.gaps_off, barmerge.lookahead_off)
+adr14  = request.security(syminfo.tickerid, "D",   ta.sma(high - low, 14)[1], barmerge.gaps_off, barmerge.lookahead_off)
+pdcVal = request.security(syminfo.tickerid, "D",   close[1], barmerge.gaps_off, barmerge.lookahead_off)
+
+// ============================================================================
+// 4. STRUCTURAL ZONES (ONH/ONL, MACRO BOX 08:30-09:30, OR5 09:30, 08:30 VWAP)
+// ============================================================================
+var float curPostHi = na
+var float curPostLo = na
+var float prevPostHi = na
+var float prevPostLo = na
+var float onh = na
+var float onl = na
+var float onhLock = na
+var float onlLock = na
+var float macHi = na
+var float macLo = na
+var bool  macLocked = false
+var float or5Hi = na
+var float or5Lo = na
+var float dayHi = na
+var float dayLo = na
+var float vwPv = 0.0
+var float vwP2v = 0.0
+var float vwV = 0.0
+var bool  vwActive = false
+var bool  swpMacLo = false
+var bool  swpMacHi = false
+var int   usedVwapDay = -1
+var int   usedMacroDay = -1
+var int   usedJudasDay = -1
+
+var box   macBox = na
+var box   or5Box = na
+var line  onhLine = na
+var line  onlLine = na
+var line  pdcLine = na
+
+if newNyDay
+    prevPostHi := curPostHi
+    prevPostLo := curPostLo
+    curPostHi := na
+    curPostLo := na
+    onh := na(prevPostHi) ? high : math.max(high, prevPostHi)
+    onl := na(prevPostLo) ? low  : math.min(low,  prevPostLo)
+    onhLock := na
+    onlLock := na
+    macHi := na
+    macLo := na
+    macLocked := false
+    or5Hi := na
+    or5Lo := na
+    dayHi := high
+    dayLo := low
+    vwActive := false
+    vwPv := 0.0
+    vwP2v := 0.0
+    vwV := 0.0
+    swpMacLo := false
+    swpMacHi := false
+    macBox := na
+    or5Box := na
+    onhLine := na
+    onlLine := na
+    pdcLine := na
+else
+    dayHi := math.max(nz(dayHi, high), high)
+    dayLo := math.min(nz(dayLo, low),  low)
+
+if nyMod >= 960
+    curPostHi := na(curPostHi) ? high : math.max(curPostHi, high)
+    curPostLo := na(curPostLo) ? low  : math.min(curPostLo, low)
+
+if nyMod < 510
+    onh := na(onh) ? high : math.max(onh, high)
+    onl := na(onl) ? low  : math.min(onl, low)
+
+if nyMod >= 510 and na(onhLock)
+    onhLock := nz(onh, high)
+    onlLock := nz(onl, low)
+    if i_showOnhl and bar_index > last_bar_index - 1500
+        onhLine := line.new(bar_index, onhLock, bar_index + 1, onhLock, color=color.new(#a855f7, 20), style=line.style_dashed, width=1)
+        onlLine := line.new(bar_index, onlLock, bar_index + 1, onlLock, color=color.new(#a855f7, 20), style=line.style_dashed, width=1)
+    if i_showPdc and not na(pdcVal) and bar_index > last_bar_index - 1500
+        pdcLine := line.new(bar_index, pdcVal, bar_index + 1, pdcVal, color=color.new(#cbd5e1, 50), style=line.style_dotted, width=1)
+
+if not na(onhLine) and nyMod < 960
+    line.set_x2(onhLine, bar_index)
+    line.set_x2(onlLine, bar_index)
+if not na(pdcLine) and nyMod < 960
+    line.set_x2(pdcLine, bar_index)
+
+if nyMod >= 510 and nyMod < 570
+    macHi := na(macHi) ? high : math.max(macHi, high)
+    macLo := na(macLo) ? low  : math.min(macLo, low)
+    if i_showMacro and bar_index > last_bar_index - 1500
+        if na(macBox)
+            macBox := box.new(bar_index, macHi, bar_index + 1, macLo, bgcolor=color.new(#38bdf8, 88), border_color=color.new(#38bdf8, 30), border_width=1)
+        else
+            box.set_top(macBox, macHi)
+            box.set_bottom(macBox, macLo)
+            box.set_right(macBox, bar_index)
+else if nyMod >= 570 and not na(macHi)
+    macLocked := true
+
+if nyMod == 570
+    or5Hi := high
+    or5Lo := low
+    if i_showOr5 and bar_index > last_bar_index - 1500
+        or5Box := box.new(bar_index, or5Hi, bar_index + 4, or5Lo, bgcolor=color.new(#22c55e, 86), border_color=color.new(#22c55e, 25), border_width=1)
+
+// NY 08:30 Anchored VWAP +-1 Sigma
+tpPx = (high + low + close) / 3.0
+vBar = math.max(1.0, nz(volume, 1.0))
+float vwNow = na
+float vwU1  = na
+float vwD1  = na
+if nyMod >= 510 and nyMod < 960
+    if not vwActive
+        vwActive := true
+        vwPv := tpPx * vBar
+        vwP2v := tpPx * tpPx * vBar
+        vwV := vBar
+    else
+        vwPv += tpPx * vBar
+        vwP2v += tpPx * tpPx * vBar
+        vwV += vBar
+    vwNow := vwPv / math.max(1.0, vwV)
+    sigV  = math.sqrt(math.max(0.0, (vwP2v / math.max(1.0, vwV)) - vwNow * vwNow))
+    vwU1  := vwNow + sigV
+    vwD1  := vwNow - sigV
+
+plot(i_showVwap ? vwNow : na, "NY 08:30 VWAP", color=#f59e0b, linewidth=2, style=plot.style_linebr)
+plot(i_showVwap ? vwU1  : na, "VWAP +1σ",      color=color.new(#f59e0b, 55), linewidth=1, style=plot.style_linebr)
+plot(i_showVwap ? vwD1  : na, "VWAP -1σ",      color=color.new(#f59e0b, 55), linewidth=1, style=plot.style_linebr)
+plot(i_showEma20 ? ema20 : na, "EMA 20 Trail", color=color.new(#60a5fa, 35), linewidth=1)
+bgcolor(i_showDzBg and nyMod >= 555 and nyMod < 570 ? color.new(#ef4444, 91) : na, title="Vùng Chết 09:15-09:29 NY")
+
+// ============================================================================
+// 5. CLOSED-BAR SIGNAL ENGINE (0% REPAINT) + LIVE MOVING ENTRY/SL/TP BOXES
+// ============================================================================
+var int    trDir      = 0
+var string trSetup    = ""
+var string trExitType = ""
+var int    trSigDk    = -1
+var float  trEntry    = na
+var float  trInitSl   = na
+var float  trCurSl    = na
+var float  trTp1      = na
+var float  trTp       = na
+var float  trRisk     = na
+var bool   trTp1Hit   = false
+var float  trBanked   = 0.0
+var float  trRemW     = 1.0
+
+var int    pendDir    = 0
+var string pendSetup  = ""
+var string pendExit   = ""
+var float  pendSl     = na
+var float  pendAtr    = na
+var int    pendDk     = -1
+
+var line   lnEn       = na
+var line   lnSl       = na
+var line   lnTp       = na
+var box    bxProf     = na
+var box    bxRisk     = na
+
+var int    stClosed   = 0
+var int    stWins     = 0
+var float  stGrossW   = 0.0
+var float  stGrossL   = 0.0
+var float  stNetR     = 0.0
+
+// 5A. Fill Pending Signal at Current Bar Open
+if pendDir != 0 and trDir == 0
+    enP = open
+    slP = pendSl
+    if pendDir == 1
+        slP := math.min(slP, enP - 0.45 * pendAtr)
+        slP := math.max(slP, enP - 2.40 * pendAtr)
+    else
+        slP := math.max(slP, enP + 0.45 * pendAtr)
+        slP := math.min(slP, enP + 2.40 * pendAtr)
+    rk = math.abs(enP - slP)
+    if rk > 0
+        isPT = pendExit == "PART50_TRAIL"
+        trDir      := pendDir
+        trSetup    := pendSetup
+        trExitType := pendExit
+        trSigDk    := pendDk
+        trEntry    := enP
+        trInitSl   := slP
+        trCurSl    := slP
+        trRisk     := rk
+        trTp1      := isPT ? (enP + (pendDir == 1 ? 1.5 * rk : -1.5 * rk)) : na
+        trTp       := enP + (pendDir == 1 ? (isPT ? 8.0 : 2.0) * rk : -(isPT ? 8.0 : 2.0) * rk)
+        trTp1Hit   := false
+        trBanked   := 0.0
+        trRemW     := 1.0
+        if i_showBoxes and bar_index > last_bar_index - 1500
+            tpVis = isPT ? trTp1 : trTp
+            lnEn   := line.new(bar_index, trEntry, bar_index + 1, trEntry, color=color.new(#e2e8f0, 20), style=line.style_dashed, width=1)
+            lnSl   := line.new(bar_index, trCurSl, bar_index + 1, trCurSl, color=#ef4444, width=2)
+            lnTp   := line.new(bar_index, tpVis,   bar_index + 1, tpVis,   color=#10b981, style=line.style_dashed, width=1)
+            bxProf := box.new(bar_index, math.max(trEntry, tpVis), bar_index + 1, math.min(trEntry, tpVis), bgcolor=color.new(#10b981, 86), border_color=na)
+            bxRisk := box.new(bar_index, math.max(trEntry, trInitSl), bar_index + 1, math.min(trEntry, trInitSl), bgcolor=color.new(#ef4444, 88), border_color=na)
+    pendDir := 0
+
+// 5B. Manage Open Trade (SL-first pessimistic + Live Moving BE/EMA20 Trail)
+if trDir != 0
+    hitSl  = trDir == 1 ? (low <= trCurSl)  : (high >= trCurSl)
+    hitTp  = trDir == 1 ? (high >= trTp)    : (low <= trTp)
+    hitTp1 = not trTp1Hit and not na(trTp1) and (trDir == 1 ? (high >= trTp1) : (low <= trTp1))
+    bool doClose = false
+    float exPx = close
+    string exRsn = "OPEN"
+
+    if hitSl
+        doClose := true
+        exPx := trCurSl
+        remR0 = trDir == 1 ? (trCurSl - trEntry) / trRisk : (trEntry - trCurSl) / trRisk
+        exRsn := trTp1Hit ? (remR0 > 0.25 ? "TRAIL_WIN" : "PART1_BE") : "SL"
+    else if hitTp
+        doClose := true
+        exPx := trTp
+        exRsn := trExitType == "PART50_TRAIL" ? "TP2" : "TP"
+    else
+        if hitTp1
+            trTp1Hit := true
+            trBanked := 0.75
+            trRemW   := 0.50
+            beP = trEntry + (trDir == 1 ? 0.05 * trRisk : -0.05 * trRisk)
+            trCurSl := trDir == 1 ? math.max(trCurSl, beP) : math.min(trCurSl, beP)
+        if barstate.isconfirmed
+            if nyDateK != trSigDk or nyMod >= eodNm
+                doClose := true
+                exPx := close
+                exRsn := "EOD"
+            else if trExitType == "PART50_TRAIL" and trTp1Hit
+                cand = trDir == 1 ? math.min(ema20 - 0.40 * atr14, close - 0.15 * atr14) : math.max(ema20 + 0.40 * atr14, close + 0.15 * atr14)
+                if (trDir == 1 and cand > trCurSl and cand < close) or (trDir == -1 and cand < trCurSl and cand > close)
+                    trCurSl := cand
+
+    // Dynamically update visual Entry / Moving SL / TP lines & boxes on EVERY bar!
+    if i_showBoxes and not na(lnSl)
+        line.set_x2(lnEn, bar_index)
+        line.set_x2(lnTp, bar_index)
+        line.set_x2(lnSl, bar_index)
+        line.set_y1(lnSl, trCurSl)
+        line.set_y2(lnSl, trCurSl)
+        line.set_color(lnSl, trTp1Hit ? #fbbf24 : #ef4444)
+        box.set_right(bxProf, bar_index)
+        box.set_right(bxRisk, bar_index)
+
+    if doClose
+        remRf = trDir == 1 ? (exPx - trEntry) / trRisk : (trEntry - exPx) / trRisk
+        pnlR  = trBanked + trRemW * math.max(-1.0, remRf)
+        stClosed += 1
+        stNetR   += pnlR
+        if pnlR > 0.05
+            stWins   += 1
+            stGrossW += pnlR
+        else if pnlR < -0.05
+            stGrossL += -pnlR
+        if i_showBoxes and bar_index > last_bar_index - 1500
+            lblCol = pnlR >= 0 ? #10b981 : #ef4444
+            label.new(bar_index, exPx, trSetup + " " + exRsn + " " + (pnlR >= 0 ? "+" : "") + str.tostring(pnlR, "#.##") + "R",
+                      color=lblCol, textcolor=#0f172a, size=size.tiny, style=pnlR >= 0 ? label.style_label_down : label.style_label_up)
+        trDir := 0
+
+// 5C. Evaluate New Signal Strictly on Confirmed Closed Bar (0% Repaint!)
+bool sigBuyNow  = false
+bool sigSellNow = false
+
+if i_showSig and modeCode != "ZONES_ONLY" and barstate.isconfirmed and trDir == 0 and pendDir == 0 and nyMod >= 510 and nyMod <= 705
+    isDz = i_blockDz and str.startswith(modeCode, "NAS") and nyMod >= 555 and nyMod < 570
+    adrV = math.max(1e-8, nz(adr14, atr14 * 16.0))
+    if (dayHi - dayLo) / adrV <= 1.25
+        r0   = math.max(1e-10, high - low)
+        br0  = math.abs(close - open) / r0
+        clv0 = (close - low) / r0
+        isB  = close > open
+        isS  = close < open
+        macUp = h4Bias == 1 and (d1Bias >= 0 or h1Bias == 1)
+        macDn = h4Bias == -1 and (d1Bias <= 0 or h1Bias == -1)
+
+        // Engine A: NAS100 VWAP Trend PB
+        if (modeCode == "NAS_BOTH" or modeCode == "NAS_VWAP") and not isDz and nyMod >= 535 and not na(vwNow) and usedVwapDay != nyDateK
+            if macUp and ema9 > ema20 and low <= vwNow + 0.30 * atr14 and close > vwNow and isB and br0 >= 0.44 and clv0 >= 0.62
+                pendDir := 1, pendSetup := "VWAP PB", pendExit := "PART50_TRAIL", pendSl := math.min(low, low[1], vwNow) - i_slPadAtr * atr14, pendAtr := atr14, pendDk := nyDateK, usedVwapDay := nyDateK, sigBuyNow := true
+            else if macDn and ema9 < ema20 and high >= vwNow - 0.30 * atr14 and close < vwNow and isS and br0 >= 0.44 and clv0 <= 0.38
+                pendDir := -1, pendSetup := "VWAP PB", pendExit := "PART50_TRAIL", pendSl := math.max(high, high[1], vwNow) + i_slPadAtr * atr14, pendAtr := atr14, pendDk := nyDateK, usedVwapDay := nyDateK, sigSellNow := true
+
+        // Engine B: NAS100 Macro Box Breakout
+        if pendDir == 0 and (modeCode == "NAS_BOTH" or modeCode == "NAS_MACRO") and macLocked and nyMod >= 570 and nyMod <= 690 and not na(vwNow) and usedMacroDay != nyDateK
+            macW = macHi - macLo
+            if macW >= 0.5 * atr14 and macW <= 4.0 * atr14
+                if isB and close > macHi and close[1] <= macHi and close > vwNow and h4Bias == 1 and r0 >= 0.75 * atr14 and br0 >= 0.42
+                    pendDir := 1, pendSetup := "MACRO BRK", pendExit := "PART50_TRAIL", pendSl := math.min(low, 0.5 * (macHi + macLo)) - 0.20 * atr14, pendAtr := atr14, pendDk := nyDateK, usedMacroDay := nyDateK, sigBuyNow := true
+                else if isS and close < macLo and close[1] >= macLo and close < vwNow and h4Bias == -1 and r0 >= 0.75 * atr14 and br0 >= 0.42
+                    pendDir := -1, pendSetup := "MACRO BRK", pendExit := "PART50_TRAIL", pendSl := math.max(high, 0.5 * (macHi + macLo)) + 0.20 * atr14, pendAtr := atr14, pendDk := nyDateK, usedMacroDay := nyDateK, sigSellNow := true
+
+        // Engine C: XAUUSD Judas Macro Reclaim
+        if pendDir == 0 and modeCode == "XAU_JUDAS" and macLocked and nyMod >= 570 and (macHi - macLo) >= 0.6 * atr14 and usedJudasDay != nyDateK
+            dowOk = not i_goldMonWed or (nyDow == 1 or nyDow == 2 or nyDow == 3)
+            if low < macLo
+                swpMacLo := true
+            if high > macHi
+                swpMacHi := true
+            macMid = 0.5 * (macHi + macLo)
+            if dowOk
+                if swpMacLo and isB and close > macLo and close < macMid + 0.35 * atr14 and br0 >= 0.44 and clv0 >= 0.60 and (h4Bias >= 0 or h1Bias == 1)
+                    pendDir := 1, pendSetup := "JUDAS GOLD", pendExit := i_goldMonWed ? "FULL_2R" : "PART50_TRAIL", pendSl := math.min(low, low[1]) - i_slPadAtr * atr14, pendAtr := atr14, pendDk := nyDateK, swpMacLo := false, usedJudasDay := nyDateK, sigBuyNow := true
+                else if swpMacHi and isS and close < macHi and close > macMid - 0.35 * atr14 and br0 >= 0.44 and clv0 <= 0.40 and (h4Bias <= 0 or h1Bias == -1)
+                    pendDir := -1, pendSetup := "JUDAS GOLD", pendExit := i_goldMonWed ? "FULL_2R" : "PART50_TRAIL", pendSl := math.max(high, high[1]) + i_slPadAtr * atr14, pendAtr := atr14, pendDk := nyDateK, swpMacHi := false, usedJudasDay := nyDateK, sigSellNow := true
+
+plotshape(sigBuyNow,  title="BUY Signal",  style=shape.triangleup,   location=location.belowbar, color=#10b981, size=size.small, text="BUY",  textcolor=#10b981)
+plotshape(sigSellNow, title="SELL Signal", style=shape.triangledown, location=location.abovebar, color=#ef4444, size=size.small, text="SELL", textcolor=#ef4444)
+
+alertcondition(sigBuyNow,  title="Evening VN BUY",  message="Evening VN Pro v2.0 BUY Confirmed (Closed Bar) on {{ticker}} {{interval}}")
+alertcondition(sigSellNow, title="Evening VN SELL", message="Evening VN Pro v2.0 SELL Confirmed (Closed Bar) on {{ticker}} {{interval}}")
+
+// ============================================================================
+// 6. CLEAN HUD TABLE (LIVE VERIFIED CLOCK + ACTIVE TRADE + AVG RR STATS)
+// ============================================================================
+var table hud = table.new(position.top_right, 2, 6, bgcolor=color.new(#0f172a, 12), border_color=color.new(#38bdf8, 50), border_width=1)
+if i_showHud and barstate.islast
+    f2(x) => (x < 10 ? "0" : "") + str.tostring(x)
+    clkStr = "NY " + f2(nyH) + ":" + f2(nyM) + (isDst ? " EDT" : " EST") + " | VN " + f2(vnH) + ":" + f2(vnM) + " | UTC " + f2(utcH) + ":" + f2(utcM)
+    phTxt  = nyMod >= 510 and nyMod < 555 ? "MACRO 08:30–09:15 NY" :
+             nyMod >= 555 and nyMod < 570 ? "⛔ VÙNG CHẾT 09:15–09:29 NY" :
+             nyMod >= 570 and nyMod < 630 ? "🔥 PRIME CASH 09:30–10:30 NY" :
+             nyMod >= 630 and nyMod <= 705 ? "⚠ KHUNG MUỘN 10:30–11:45 NY" : "NGOÀI GIỜ TỐI VN"
+    phCol  = nyMod >= 555 and nyMod < 570 ? #ef4444 : (nyMod >= 570 and nyMod < 630 ? #10b981 : #38bdf8)
+    wrPct  = stClosed > 0 ? stWins / stClosed * 100.0 : 0.0
+    avgW   = stWins > 0 ? stGrossW / stWins : 0.0
+    lCnt   = stClosed - stWins
+    avgL   = lCnt > 0 and stGrossL > 0 ? stGrossL / lCnt : 1.0
+    avgRr  = avgW > 0 ? avgW / math.max(0.01, avgL) : 0.0
+    pfVal  = stGrossL > 0 ? math.min(9.99, stGrossW / stGrossL) : (stGrossW > 0 ? 9.99 : 0.0)
+    trTxt  = trDir != 0 ? ((trDir == 1 ? "BUY " : "SELL ") + trSetup + " | En:" + str.tostring(trEntry, format.mintick) + " SL:" + str.tostring(trCurSl, format.mintick)) : (isFx ? "⚠ FX FAIL M1-EXACT" : "Đang chờ nến đóng")
+
+    table.cell(hud, 0, 0, "EVENING VN PRO v2.0", text_color=#f8fafc, text_size=size.small)
+    table.cell(hud, 1, 0, modeCode, text_color=#38bdf8, text_size=size.small)
+    table.cell(hud, 0, 1, "Đồng hồ", text_color=#94a3b8, text_size=size.tiny)
+    table.cell(hud, 1, 1, clkStr, text_color=#e2e8f0, text_size=size.tiny)
+    table.cell(hud, 0, 2, "Phiên", text_color=#94a3b8, text_size=size.tiny)
+    table.cell(hud, 1, 2, phTxt, text_color=phCol, text_size=size.tiny)
+    table.cell(hud, 0, 3, "Bối cảnh", text_color=#94a3b8, text_size=size.tiny)
+    table.cell(hud, 1, 3, (h4Bias == 1 ? "H4 TĂNG" : h4Bias == -1 ? "H4 GIẢM" : "H4 SIDE") + " | " + (not na(vwNow) ? (close >= vwNow ? "TRÊN VWAP" : "DƯỚI VWAP") : "CHỜ VWAP"), text_color=#cbd5e1, text_size=size.tiny)
+    table.cell(hud, 0, 4, "Lệnh Live", text_color=#94a3b8, text_size=size.tiny)
+    table.cell(hud, 1, 4, trTxt, text_color=trDir != 0 ? #fbbf24 : #94a3b8, text_size=size.tiny)
+    table.cell(hud, 0, 5, "Thống kê", text_color=#94a3b8, text_size=size.tiny)
+    table.cell(hud, 1, 5, "T:" + str.tostring(stClosed) + " WR:" + str.tostring(wrPct, "#.1") + "% AvgRR:" + str.tostring(avgRr, "#.2") + "x PF:" + str.tostring(pfVal, "#.2"), text_color=stNetR >= 0 ? #10b981 : #ef4444, text_size=size.tiny)

@@ -1,0 +1,33 @@
+================================================================================
+EVENING VN MULTI-ASSET PRO v2.0 — HƯỚNG DẪN CÀI ĐẶT NHANH (NAS100 & XAUUSD)
+================================================================================
+Khung giờ tối VN chuẩn:
+  - Mùa hè Mỹ (US DST, giữa T3 -> đầu T11): từ 19:30 VN (08:30 NY), Giờ Vàng 20:30-21:30 VN
+  - Mùa đông Mỹ (US STD, đầu T11 -> giữa T3): từ 20:30 VN (08:30 NY), Giờ Vàng 21:30-22:30 VN
+
+1. THE FREE CHART JS (01_TheFreeChart_JS/) — Ưu tiên số 1:
+   - Tab Inputs: dán toàn bộ nội dung file Evening_VN_MultiAsset_Pro_v2_Inputs.json
+   - Tab Code  : dán toàn bộ nội dung file Evening_VN_MultiAsset_Pro_v2.js
+   - Chọn Overlay = ON (khuyến nghị) trên chart NAS100 M15 hoặc XAUUSD M10/M15.
+   - Cài Native Alert: Tạo cảnh báo chọn "Evening VN BUY Alert" / "Evening VN SELL Alert" -> Cắt lên -> Giá.
+
+2. TRADINGVIEW PINE SCRIPT v5 (02_TradingView_PineV5/):
+   - Mở Evening_VN_MultiAsset_Pro_v2.pine -> dán vào Pine Editor -> Add to Chart.
+
+3. METATRADER 5 INDICATOR (03_MT5_MQL5_Indicator/):
+   - Chép Evening_VN_MultiAsset_Pro_v2.mq5 vào MQL5/Indicators/ -> Compile (F7) -> thả lên chart.
+   - Đã vá triệt để lỗi múi giờ lịch sử: giữ mặc định InpBrokerTzMode = TZ_AUTO_USDST_GMT23 cho Vantage/FTMO/IC Markets.
+   - Kiểm tra đồng hồ đối chứng ngay trên góc phải HUD: NY | VN | UTC | Brk GMT+2/+3.
+
+4. SỔ TAY THỰC CHIẾN & BÁO CÁO ĐA TÀI SẢN (04_Playbook_And_MultiAsset_Report/):
+   - Mở Evening_VN_MultiAsset_Playbook_v2.html bằng trình duyệt (có sẵn 4 biểu đồ SVG sắc nét
+     gồm Đường cong vốn IS/OOS + 3 Ví dụ thực chiến từ ngày thật 2026).
+
+5. NHẬT KÝ LỆNH BACKTEST M1-EXACT (05_Backtest_Parity_Logs_CSV/):
+   - Summary_5Asset_Evening_VN.csv & 5 file TradeLog chi tiết từng lệnh 12 tháng để đối chiếu 1:1.
+
+LƯU Ý QUẢN TRỊ RỦI RO:
+   - Chỉ tập trung 2 mã vượt chuẩn: NAS100 (M15) và XAUUSD (M10/M15, tối ưu nhất T2-T4).
+   - Bỏ qua EURUSD, GBPUSD, USDJPY phiên tối VN (FAIL 100% cả Standard lẫn RAW ECN).
+   - Risk khuyến nghị: 0.50%/lệnh (đánh 1 mã) hoặc 0.35%-0.40%/lệnh (ghép Song Mã NAS100 + XAUUSD).
+================================================================================

@@ -1,0 +1,30 @@
+================================================================================
+EVENING VN MULTI-ASSET PRO v3.0 — HƯỚNG DẪN CÀI ĐẶT & SỬ DỤNG NHANH
+================================================================================
+Khung giờ tối VN (tự động xử lý US DST chuẩn Pure UTC):
+  - Mùa hè Mỹ (US DST, giữa T3 -> đầu T11): 19:30 - 23:00 VN (08:30 - 12:00 NY)
+  - Mùa đông Mỹ (US STD, đầu T11 -> giữa T3): 20:30 - 00:00 VN (08:30 - 12:00 NY)
+
+6 PHƯƠNG PHÁP ĐÃ KIỂM ĐỊNH M1-EXACT (BẬT/TẮT ĐỘC LẬP TRONG INPUTS):
+  - M1: XAUUSD M5  (H4)  | VWAP +-1.45s Auction Snap | +50.1%/năm (+4.18%/th) | PF 2.26 (OOS 2.62) | AvgRR 2.41x
+  - M2: XAUUSD M10 (H4)  | Judas Macro Box Reclaim   | +48.5%/năm (+4.04%/th) | PF 3.60 (OOS 4.83) | AvgRR 1.86x
+  - M3: NAS100 M15 (D1)  | 08:30 VWAP Trend PB+Trail | +24.6%/năm (+2.05%/th) | PF 1.77 (OOS 1.99) | AvgRR 1.95x
+  - M4: XAUUSD M30 (H4)  | 09:30 Cash OR Breakout    | +22.1%/năm (+1.84%/th) | PF 2.71 (OOS 3.24) | AvgRR 1.29x
+  - M5: XAUUSD M10 (M30) | Macro Edge Pullback & Go  | +18.2%/năm (+1.52%/th) | PF 1.91 (OOS 1.96) | AvgRR 1.65x
+  - M6: NAS100 M15 (H4)  | Macro Box Breakout+Trail  | +17.4%/năm (+1.45%/th) | PF 1.59 (OOS 1.45) | AvgRR 1.51x
+
+4 COMBO VƯỢT +30%/NĂM (MaxDD < 4.0%, FTMO 100%, MC Ruin 0.0-0.1%):
+  - C1 NAS100 Dual (@0.40%)    : +35.7% (+2.98%/th) | DD -3.35% | 11/12 Xanh
+  - C2 XAUUSD Trio (@0.40%)    : +63.6% (+5.30%/th) | DD -2.54% | 12/12 Xanh | MC 0.0%
+  - C3 Flagship 4  (@0.35%)    : +79.7% (+6.64%/th) | DD -3.25% | 12/12 Xanh | MC 0.0%
+  - C4 All-Star 6  (@0.30%)    : +94.1% (+7.84%/th) | DD -3.84% | 12/12 Xanh | MC 0.0%
+
+CÀI ĐẶT NHANH:
+  1. The Free Chart JS (01_TheFreeChart_JS/): Dán _Inputs.json vào Inputs, .js vào Code (Overlay = ON).
+     Đặt Alert Native: chọn "Evening VN v3 BUY/SELL Alert" -> Cắt lên -> Giá.
+  2. TradingView Pine v5 (02_TradingView_PineV5/): Dán .pine vào Pine Editor -> Add to Chart.
+  3. MT5 MQL5 Indicator (03_MT5_MQL5_Indicator/): Chép .mq5 vào MQL5/Indicators/ -> F7 Compile.
+     Giữ mặc định TZ_AUTO_USDST_GMT23 (Vantage/FTMO/IC) và đối chiếu đồng hồ HUD.
+  4. Playbook HTML (04_Playbook_And_MultiAsset_Report/): Mở Evening_VN_MultiAsset_Playbook_v3.html
+     để xem đủ bảng lãi từng tháng 12/2025-12/2026 & 18 biểu đồ ví dụ thực chiến SVG (3 ví dụ/phương pháp).
+================================================================================
