@@ -1,0 +1,22 @@
+name = "bangfx-telemetry-worker"
+main = "src/index.js"
+compatibility_date = "2026-01-15"
+
+# Bind your Cloudflare D1 SQLite database after running:
+#   wrangler d1 create bangfx-telemetry-db
+# Replace YOUR_D1_DATABASE_ID with the database_id printed by wrangler.
+[[d1_databases]]
+binding = "DB"
+database_name = "bangfx-telemetry-db"
+database_id = "YOUR_D1_DATABASE_ID"
+
+[vars]
+# Set to your Cloudflare Pages URL in production (e.g. https://bangfx-dashboard.pages.dev)
+# Leave "*" only during initial testing.
+ALLOWED_ORIGIN = "*"
+# Optional: set to "true" to require X-API-Key on GET read endpoints too (recommended for private live accounts).
+REQUIRE_READ_AUTH = "false"
+
+# Secrets (set via CLI — NEVER hardcode in wrangler.toml):
+#   wrangler secret put INGEST_API_KEY
+#   wrangler secret put READ_API_KEY    # optional when REQUIRE_READ_AUTH = "true"

@@ -1,9 +1,9 @@
 [
   {
     "id": "assetPreset",
-    "label": "Chế Độ Tài Sản / Chiến Lược",
+    "name": "Chế Độ Tài Sản / Chiến Lược",
     "type": "select",
-    "default": "Auto (NAS100 & XAUUSD)",
+    "defval": "Auto (NAS100 & XAUUSD)",
     "options": [
       "Auto (NAS100 & XAUUSD)",
       "NAS100: VWAP PB + Macro Break (M15)",
@@ -16,16 +16,16 @@
   },
   {
     "id": "goldMonWedOnly",
-    "label": "XAUUSD: Chỉ đánh T2–T4 (IS Auto-OFF T5–T6)",
+    "name": "XAUUSD: Chỉ đánh T2–T4 (IS Auto-OFF T5–T6)",
     "type": "bool",
-    "default": true,
+    "defval": true,
     "group": "1. Tài Sản & Chiến Lược Phiên Tối VN"
   },
   {
     "id": "eodCutoffMode",
-    "label": "Giờ Đóng Lệnh Intraday",
+    "name": "Giờ Đóng Lệnh Intraday",
     "type": "select",
-    "default": "15:50 NY (Thả BE/Trail Chạy Hết Phiên)",
+    "defval": "15:50 NY (Thả BE/Trail Chạy Hết Phiên)",
     "options": [
       "15:50 NY (Thả BE/Trail Chạy Hết Phiên)",
       "12:30 NY (Đóng Trước Giờ Ngủ VN)"
@@ -34,16 +34,16 @@
   },
   {
     "id": "blockDeadZone",
-    "label": "Cấm Tín Hiệu NAS100 Vùng Chết 09:15–09:29 NY",
+    "name": "Cấm Tín Hiệu NAS100 Vùng Chết 09:15–09:29 NY",
     "type": "bool",
-    "default": true,
+    "defval": true,
     "group": "1. Tài Sản & Chiến Lược Phiên Tối VN"
   },
   {
     "id": "tzShiftHours",
-    "label": "Hiệu Chỉnh Múi Giờ Thủ Công (0 = Chuẩn UTC)",
-    "type": "number",
-    "default": 0,
+    "name": "Hiệu Chỉnh Múi Giờ Thủ Công (0 = Chuẩn UTC)",
+    "type": "int",
+    "defval": 0,
     "min": -12,
     "max": 12,
     "step": 1,
@@ -51,30 +51,30 @@
   },
   {
     "id": "showClockOnHud",
-    "label": "Hiện Đồng Hồ Đối Chứng NY / VN / UTC / DST",
+    "name": "Hiện Đồng Hồ Đối Chứng NY / VN / UTC / DST",
     "type": "bool",
-    "default": true,
+    "defval": true,
     "group": "2. Đồng Bộ Múi Giờ GMT / US DST"
   },
   {
     "id": "showSignals",
-    "label": "Bật Tín Hiệu MUA / BÁN (0% Repaint Đóng Nến)",
+    "name": "Bật Tín Hiệu MUA / BÁN (0% Repaint Đóng Nến)",
     "type": "bool",
-    "default": true,
+    "defval": true,
     "group": "3. Tín Hiệu & Hộp Entry / SL / TP Động"
   },
   {
     "id": "showTradeBoxes",
-    "label": "Vẽ Hộp Entry / SL (Dịch BE-Trail) / TP Động",
+    "name": "Vẽ Hộp Entry / SL (Dịch BE-Trail) / TP Động",
     "type": "bool",
-    "default": true,
+    "defval": true,
     "group": "3. Tín Hiệu & Hộp Entry / SL / TP Động"
   },
   {
     "id": "maxHistoryTrades",
-    "label": "Số Lệnh Gần Nhất Hiển Thị Hộp Trên Chart",
-    "type": "number",
-    "default": 12,
+    "name": "Số Lệnh Gần Nhất Hiển Thị Hộp Trên Chart",
+    "type": "int",
+    "defval": 12,
     "min": 1,
     "max": 40,
     "step": 1,
@@ -82,9 +82,9 @@
   },
   {
     "id": "slPadAtr",
-    "label": "Đệm Stop Loss (x Wilder ATR14)",
-    "type": "number",
-    "default": 0.22,
+    "name": "Đệm Stop Loss (x Wilder ATR14)",
+    "type": "float",
+    "defval": 0.22,
     "min": 0.1,
     "max": 0.6,
     "step": 0.02,
@@ -92,72 +92,72 @@
   },
   {
     "id": "showMacroBox",
-    "label": "Vẽ Hộp Macro 08:30–09:30 NY (19:30–20:30 VN Hè)",
+    "name": "Vẽ Hộp Macro 08:30–09:30 NY (19:30–20:30 VN Hè)",
     "type": "bool",
-    "default": true,
+    "defval": true,
     "group": "4. Các Lớp Đường & Ô Vùng Cấu Trúc"
   },
   {
     "id": "showVwap",
-    "label": "Vẽ NY 08:30 Anchored VWAP",
+    "name": "Vẽ NY 08:30 Anchored VWAP",
     "type": "bool",
-    "default": true,
+    "defval": true,
     "group": "4. Các Lớp Đường & Ô Vùng Cấu Trúc"
   },
   {
     "id": "showVwapBands",
-    "label": "Vẽ Dải ±1σ VWAP",
+    "name": "Vẽ Dải ±1σ VWAP",
     "type": "bool",
-    "default": true,
+    "defval": true,
     "group": "4. Các Lớp Đường & Ô Vùng Cấu Trúc"
   },
   {
     "id": "showOnhl",
-    "label": "Vẽ Khung Đêm ONH / ONL (18:00–08:30 NY)",
+    "name": "Vẽ Khung Đêm ONH / ONL (18:00–08:30 NY)",
     "type": "bool",
-    "default": true,
+    "defval": true,
     "group": "4. Các Lớp Đường & Ô Vùng Cấu Trúc"
   },
   {
     "id": "showOr5",
-    "label": "Vẽ Hộp Mở Cửa 09:30 NY (OR5)",
+    "name": "Vẽ Hộp Mở Cửa 09:30 NY (OR5)",
     "type": "bool",
-    "default": true,
+    "defval": true,
     "group": "4. Các Lớp Đường & Ô Vùng Cấu Trúc"
   },
   {
     "id": "showPdcAdr",
-    "label": "Vẽ Mốc Prior Day Close (PDC) & Trần ADR14",
+    "name": "Vẽ Mốc Prior Day Close (PDC) & Trần ADR14",
     "type": "bool",
-    "default": true,
+    "defval": true,
     "group": "4. Các Lớp Đường & Ô Vùng Cấu Trúc"
   },
   {
     "id": "showDeadZone",
-    "label": "Tô Nền Cảnh Báo Vùng Chết 09:15–09:29 NY",
+    "name": "Tô Nền Cảnh Báo Vùng Chết 09:15–09:29 NY",
     "type": "bool",
-    "default": true,
+    "defval": true,
     "group": "4. Các Lớp Đường & Ô Vùng Cấu Trúc"
   },
   {
     "id": "showEma20",
-    "label": "Vẽ Đường EMA 20 (Trục Trailing SL)",
+    "name": "Vẽ Đường EMA 20 (Trục Trailing SL)",
     "type": "bool",
-    "default": true,
+    "defval": true,
     "group": "4. Các Lớp Đường & Ô Vùng Cấu Trúc"
   },
   {
     "id": "showHud",
-    "label": "Hiện Bảng HUD Thống Kê & Trạng Thái Lệnh",
+    "name": "Hiện Bảng HUD Thống Kê & Trạng Thái Lệnh",
     "type": "bool",
-    "default": true,
+    "defval": true,
     "group": "5. Giao Diện HUD & Lịch Sử"
   },
   {
     "id": "daysToKeep",
-    "label": "Số Phiên Tối Vẽ Ô Vùng Gần Nhất",
-    "type": "number",
-    "default": 5,
+    "name": "Số Phiên Tối Vẽ Ô Vùng Gần Nhất",
+    "type": "int",
+    "defval": 5,
     "min": 1,
     "max": 15,
     "step": 1,
@@ -165,51 +165,51 @@
   },
   {
     "id": "colMacro",
-    "label": "Màu Hộp Macro 08:30–09:30",
+    "name": "Màu Hộp Macro 08:30–09:30",
     "type": "color",
-    "default": "#38bdf8",
+    "defval": "#38bdf8",
     "tab": "style"
   },
   {
     "id": "colVwap",
-    "label": "Màu Đường 08:30 VWAP",
+    "name": "Màu Đường 08:30 VWAP",
     "type": "color",
-    "default": "#f59e0b",
+    "defval": "#f59e0b",
     "tab": "style"
   },
   {
     "id": "colOnhl",
-    "label": "Màu Đường ONH / ONL",
+    "name": "Màu Đường ONH / ONL",
     "type": "color",
-    "default": "#a855f7",
+    "defval": "#a855f7",
     "tab": "style"
   },
   {
     "id": "colOr5",
-    "label": "Màu Hộp OR5 09:30",
+    "name": "Màu Hộp OR5 09:30",
     "type": "color",
-    "default": "#22c55e",
+    "defval": "#22c55e",
     "tab": "style"
   },
   {
     "id": "colBull",
-    "label": "Màu Lệnh MUA & Vùng TP",
+    "name": "Màu Lệnh MUA & Vùng TP",
     "type": "color",
-    "default": "#10b981",
+    "defval": "#10b981",
     "tab": "style"
   },
   {
     "id": "colBear",
-    "label": "Màu Lệnh BÁN & Vùng SL",
+    "name": "Màu Lệnh BÁN & Vùng SL",
     "type": "color",
-    "default": "#ef4444",
+    "defval": "#ef4444",
     "tab": "style"
   },
   {
     "id": "colTrail",
-    "label": "Màu Đường SL Khi Đã Dịch BE/Trail",
+    "name": "Màu Đường SL Khi Đã Dịch BE/Trail",
     "type": "color",
-    "default": "#fbbf24",
+    "defval": "#fbbf24",
     "tab": "style"
   }
 ]

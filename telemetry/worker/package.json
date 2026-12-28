@@ -1,0 +1,18 @@
+{
+  "name": "bangfx-telemetry-worker",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "db:schema:local": "wrangler d1 execute bangfx-telemetry-db --local --file=../d1/schema.sql",
+    "db:seed:local": "wrangler d1 execute bangfx-telemetry-db --local --file=../d1/seed_12m_47bots.sql",
+    "db:schema:remote": "wrangler d1 execute bangfx-telemetry-db --remote --file=../d1/schema.sql",
+    "db:seed:remote": "wrangler d1 execute bangfx-telemetry-db --remote --file=../d1/seed_12m_47bots.sql",
+    "test": "node test/worker.smoke.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "^3.99.0"
+  }
+}

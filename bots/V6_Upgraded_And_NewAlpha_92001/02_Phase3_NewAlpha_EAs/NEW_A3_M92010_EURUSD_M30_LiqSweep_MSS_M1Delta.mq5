@@ -236,17 +236,29 @@ bool IsUsDstUtc(datetime utcTime)
 
 int GetBrokerGmtOffsetSec(datetime barServerTime)
 {
+   // Red-Team Patch v2: Safe against weekend frozen TimeCurrent() & per-bar US-DST transitions!
    if(!InpAutoBrokerGmt || MQLInfoInteger(MQL_TESTER))
    {
       if(InpManualBrokerGmt == 2 || InpManualBrokerGmt == 3)
       {
-         datetime estUtc = barServerTime - InpManualBrokerGmt * 3600;
+         datetime estUtc = barServerTime - 2 * 3600;
          return IsUsDstUtc(estUtc) ? (3 * 3600) : (2 * 3600);
       }
       return InpManualBrokerGmt * 3600;
    }
    double diff = (double)(TimeCurrent() - TimeGMT());
-   return (int)(MathRound(diff / 900.0) * 900.0);
+   // Guard against weekend market-closed freeze (|diff| > 14h -> fallback to per-bar US-DST!)
+   if(MathAbs(diff) > 14.0 * 3600.0)
+   {
+      if(InpManualBrokerGmt == 2 || InpManualBrokerGmt == 3)
+         return IsUsDstUtc(barServerTime - 2 * 3600) ? (3 * 3600) : (2 * 3600);
+      return InpManualBrokerGmt * 3600;
+   }
+   int curOff = (int)(MathRound(diff / 900.0) * 900.0);
+   // For standard GMT+2/+3 US-DST brokers (Vantage/FTMO/IC), evaluate per-bar DST so historical bars never shift 60m!
+   if(curOff == 2 * 3600 || curOff == 3 * 3600)
+      return IsUsDstUtc(barServerTime - 2 * 3600) ? (3 * 3600) : (2 * 3600);
+   return curOff;
 }
 
 void GetNyFullParts(datetime barTimeUtc, int &nyDayKey, int &nyMod, int &nyDow, int &nySessCode)

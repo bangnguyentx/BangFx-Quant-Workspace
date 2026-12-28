@@ -15,3 +15,10 @@ __pycache__/
 venv/
 .DS_Store
 Thumbs.db
+
+# Node / Cloudflare Wrangler / Build Outputs
+node_modules/
+telemetry/web/dist/
+.wrangler/
+.dev.vars
+*.local
