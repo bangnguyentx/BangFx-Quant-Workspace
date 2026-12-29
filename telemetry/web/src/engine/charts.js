@@ -1,7 +1,7 @@
 /**
- * High-DPI Interactive Equity Curve & Underwater Drawdown Chart Engine (v2.0)
- * Renders crisp 60fps financial visualizations with mouse & touch crosshair scrubbing
- * plus downsampled translucent-fill SVG Sparklines for Combo & Bot Leaderboards.
+ * High-DPI Interactive Equity Curve & Underwater Drawdown Chart Engine (v3.0)
+ * Strictly Zero-Blue Palette: Deep Emerald (#059669 / #10B981), Coral (#DC2626 / #EF4444),
+ * Warm Amber (#D97706 / #F59E0B), Pure Neutral Stone/Carbon Grays.
  */
 
 export class EquityDrawdownChart {
@@ -12,21 +12,31 @@ export class EquityDrawdownChart {
     this.data = [];
     this.oosSplitTs = 0;
     this.hoverIdx = -1;
+    this.rafId = 0;
     this.boundMove = this.onPointerMove.bind(this);
     this.boundLeave = this.onPointerLeave.bind(this);
-    this.boundResize = this.render.bind(this);
+    this.boundResize = this.scheduleRender.bind(this);
 
-    canvas.addEventListener("pointermove", this.boundMove);
-    canvas.addEventListener("pointerdown", this.boundMove);
-    canvas.addEventListener("pointerleave", this.boundLeave);
-    window.addEventListener("resize", this.boundResize);
+    canvas.addEventListener("pointermove", this.boundMove, { passive: true });
+    canvas.addEventListener("pointerdown", this.boundMove, { passive: true });
+    canvas.addEventListener("pointerleave", this.boundLeave, { passive: true });
+    window.addEventListener("resize", this.boundResize, { passive: true });
   }
 
   destroy() {
+    cancelAnimationFrame(this.rafId);
     this.canvas.removeEventListener("pointermove", this.boundMove);
     this.canvas.removeEventListener("pointerdown", this.boundMove);
     this.canvas.removeEventListener("pointerleave", this.boundLeave);
     window.removeEventListener("resize", this.boundResize);
+  }
+
+  scheduleRender() {
+    if (this.rafId) return;
+    this.rafId = requestAnimationFrame(() => {
+      this.rafId = 0;
+      this.render();
+    });
   }
 
   setData(equityCurve, oosSplitTs = 0) {
@@ -38,33 +48,33 @@ export class EquityDrawdownChart {
   }
 
   getPalette() {
-    const isLight = document.documentElement.getAttribute("data-theme") === "light";
-    return isLight
+    const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+    return isDark
       ? {
-          text: "#3b4c68",
-          grid: "rgba(15, 28, 52, 0.09)",
-          lineEq: "#098562",
-          fillEqTop: "rgba(9, 133, 98, 0.24)",
-          fillEqBot: "rgba(9, 133, 98, 0.0)",
-          lineDd: "#c93838",
-          fillDdTop: "rgba(201, 56, 56, 0.24)",
-          fillDdBot: "rgba(201, 56, 56, 0.02)",
-          accent: "#a8771e",
-          crosshair: "rgba(15, 28, 52, 0.30)",
-          dotRing: "#ffffff",
+          text: "#9ca3a0",
+          grid: "rgba(255, 255, 255, 0.08)",
+          lineEq: "#10b981",
+          fillEqTop: "rgba(16, 185, 129, 0.22)",
+          fillEqBot: "rgba(16, 185, 129, 0.0)",
+          lineDd: "#ef4444",
+          fillDdTop: "rgba(239, 68, 68, 0.24)",
+          fillDdBot: "rgba(239, 68, 68, 0.02)",
+          accent: "#f59e0b",
+          crosshair: "rgba(244, 245, 244, 0.28)",
+          dotRing: "#17191b",
         }
       : {
-          text: "#a6bad6",
-          grid: "rgba(190, 218, 255, 0.10)",
-          lineEq: "#34dfb0",
-          fillEqTop: "rgba(52, 223, 176, 0.28)",
-          fillEqBot: "rgba(52, 223, 176, 0.0)",
-          lineDd: "#f67474",
-          fillDdTop: "rgba(246, 116, 116, 0.30)",
-          fillDdBot: "rgba(246, 116, 116, 0.03)",
-          accent: "#e2b761",
-          crosshair: "rgba(225, 238, 255, 0.34)",
-          dotRing: "#101c30",
+          text: "#5a615e",
+          grid: "rgba(17, 19, 18, 0.075)",
+          lineEq: "#059669",
+          fillEqTop: "rgba(5, 150, 105, 0.16)",
+          fillEqBot: "rgba(5, 150, 105, 0.0)",
+          lineDd: "#dc2626",
+          fillDdTop: "rgba(220, 38, 38, 0.16)",
+          fillDdBot: "rgba(220, 38, 38, 0.01)",
+          accent: "#d97706",
+          crosshair: "rgba(17, 19, 18, 0.24)",
+          dotRing: "#ffffff",
         };
   }
 
@@ -93,7 +103,7 @@ export class EquityDrawdownChart {
     const idx = Math.round(ratio * (this.data.length - 1));
     if (idx !== this.hoverIdx) {
       this.hoverIdx = idx;
-      this.render();
+      this.scheduleRender();
     }
     this.showTooltip(idx, lay);
   }
@@ -101,7 +111,7 @@ export class EquityDrawdownChart {
   onPointerLeave() {
     this.hoverIdx = -1;
     this.hideTooltip();
-    this.render();
+    this.scheduleRender();
   }
 
   hideTooltip() {
@@ -125,8 +135,8 @@ export class EquityDrawdownChart {
       <div class="tt-row"><span>Tổng lệnh</span><strong class="mono">${pt.cumTrades}</strong></div>
     `;
     const flipLeft = x > lay.w * 0.62;
-    this.tooltipEl.style.left = flipLeft ? `${Math.max(8, x - 186)}px` : `${Math.min(lay.w - 186, x + 14)}px`;
-    this.tooltipEl.style.top = `14px`;
+    const tx = flipLeft ? Math.max(8, x - 188) : Math.min(lay.w - 188, x + 14);
+    this.tooltipEl.style.transform = `translate3d(${tx}px, 14px, 0)`;
     this.tooltipEl.classList.add("visible");
   }
 
@@ -147,7 +157,7 @@ export class EquityDrawdownChart {
 
     if (!pts || pts.length < 2) {
       ctx.fillStyle = pal.text;
-      ctx.font = "500 13px 'Plus Jakarta Sans', sans-serif";
+      ctx.font = "500 13px 'Inter', sans-serif";
       ctx.textAlign = "center";
       ctx.fillText("Chưa có đủ dữ liệu lệnh để vẽ đường cong vốn", w / 2, h / 2);
       return;
@@ -190,7 +200,7 @@ export class EquityDrawdownChart {
       if (t < ddFloor - 0.1) continue;
       const y = Math.round(yDd(t)) + 0.5;
       ctx.save();
-      ctx.strokeStyle = t === -5 ? "rgba(226, 183, 97, 0.42)" : pal.grid;
+      ctx.strokeStyle = t === -5 ? "rgba(217, 119, 6, 0.42)" : pal.grid;
       if (t === -5) ctx.setLineDash([4, 4]);
       ctx.beginPath();
       ctx.moveTo(padL, y);
@@ -212,13 +222,13 @@ export class EquityDrawdownChart {
         const sx = Math.round(xOf(splitIdx)) + 0.5;
         ctx.save();
         ctx.strokeStyle = pal.accent;
-        ctx.globalAlpha = 0.65;
+        ctx.globalAlpha = 0.7;
         ctx.setLineDash([4, 4]);
         ctx.beginPath();
         ctx.moveTo(sx, padT);
         ctx.lineTo(sx, ddTop + ddH);
         ctx.stroke();
-        ctx.globalAlpha = 0.95;
+        ctx.globalAlpha = 1;
         ctx.fillStyle = pal.accent;
         ctx.font = "600 10px 'JetBrains Mono', monospace";
         ctx.textAlign = "left";
@@ -244,7 +254,7 @@ export class EquityDrawdownChart {
       if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
     }
     ctx.strokeStyle = pal.lineEq;
-    ctx.lineWidth = 2.1;
+    ctx.lineWidth = 2;
     ctx.lineJoin = "round";
     ctx.stroke();
 
@@ -307,17 +317,12 @@ export class EquityDrawdownChart {
   }
 }
 
-/**
- * Downsampled, ultra-lightweight SVG Equity Sparkline with subtle luminous area fill
- * (Max ~42 SVG vertices per sparkline so 10-47 cards scroll at silky 60 FPS on mobile!).
- */
-export function renderMiniSparkline(points, width = 200, height = 46, uid = "sp") {
+export function renderMiniSparkline(points, width = 200, height = 44, uid = "sp") {
   if (!points || points.length < 2) {
-    return `<svg viewBox="0 0 ${width} ${height}" class="spark-svg" aria-hidden="true"><line x1="0" y1="${height / 2}" x2="${width}" y2="${height / 2}" stroke="currentColor" stroke-opacity="0.22" stroke-dasharray="3 3"/></svg>`;
+    return `<svg viewBox="0 0 ${width} ${height}" class="spark-svg" aria-hidden="true"><line x1="0" y1="${height / 2}" x2="${width}" y2="${height / 2}" stroke="currentColor" stroke-opacity="0.18" stroke-dasharray="3 3"/></svg>`;
   }
 
-  // Downsample to <= 44 points for featherweight DOM & 60 FPS mobile scrolling
-  const maxPts = 44;
+  const maxPts = 36;
   let sampled = points;
   if (points.length > maxPts) {
     sampled = [];
@@ -350,12 +355,12 @@ export function renderMiniSparkline(points, width = 200, height = 46, uid = "sp"
     <svg viewBox="0 0 ${width} ${height}" class="spark-svg" preserveAspectRatio="none" aria-hidden="true">
       <defs>
         <linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="${stroke}" stop-opacity="0.28"/>
+          <stop offset="0%" stop-color="${stroke}" stop-opacity="0.18"/>
           <stop offset="100%" stop-color="${stroke}" stop-opacity="0.0"/>
         </linearGradient>
       </defs>
       <path d="${areaPath}" fill="url(#${gradId})" />
-      <polyline fill="none" stroke="${stroke}" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" points="${linePts}" />
+      <polyline fill="none" stroke="${stroke}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" points="${linePts}" />
     </svg>
   `;
 }

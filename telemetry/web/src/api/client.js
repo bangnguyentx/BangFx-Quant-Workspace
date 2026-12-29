@@ -1,20 +1,30 @@
 /**
- * Live MT5 Cloudflare Worker API Client + Local Settings Store (v2.0)
- * Custom combo saving removed per v2 spec: Combo Leaderboard ranks official audited presets only.
+ * Live MT5 Cloudflare Worker API Client + Local Settings Store (v3.0)
+ * Default theme: Crisp Light Editorial ("light").
  */
-const STORAGE_KEY = "bangfx_telemetry_settings_v2";
+const STORAGE_KEY = "bangfx_telemetry_settings_v3";
 
 export function loadSettings() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem("bangfx_telemetry_settings_v1");
+    const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) return JSON.parse(raw);
+    // Migrate workerUrl/apiKey cleanly from v2/v1 without forcing dark theme
+    const prevRaw = localStorage.getItem("bangfx_telemetry_settings_v2") || localStorage.getItem("bangfx_telemetry_settings_v1");
+    if (prevRaw) {
+      const prev = JSON.parse(prevRaw);
+      return {
+        workerUrl: prev.workerUrl || "",
+        apiKey: prev.apiKey || "",
+        theme: "light",
+        mode: prev.mode || "SANDBOX",
+      };
+    }
   } catch { /* ignore */ }
   return {
     workerUrl: "",
     apiKey: "",
-    theme: "dark",
-    mode: "SANDBOX", // SANDBOX | LIVE
-    sidebarOpenDesktop: true,
+    theme: "light",
+    mode: "SANDBOX",
   };
 }
 

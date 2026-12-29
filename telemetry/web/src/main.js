@@ -1,13 +1,13 @@
 /**
- * BangFx Quant Desk v2.0 — True Liquid Glass Telemetry & Portfolio Ranking
- * Features:
- *  - Overview: Executive Summary (2 Tiles) + Default Combo Leaderboard (#1 -> #N) -> Full Detail Drill-Down
- *  - 47-Bot Dynamic Leaderboard (#1 -> #47) + Slide-Over Bot Inspector
- *  - Custom Combo Lab (Tick/Untick 47 Bots + Risk Simulator — Pure Lab, No Leaderboard Pollution)
- *  - Hamburger Slide-Out Glass Drawer (<1200px) & Collapsible Glass Sidebar (>=1200px)
+ * BangFx Quant Desk v3.0 — Crisp 60FPS Editorial Quant Dashboard
+ * Architecture:
+ *  - Solid Crisp Surfaces (0 blur lag), Zero Blue, Crisp Light (Default) & Clean Carbon Dark
+ *  - LadiPage-inspired Motion DNA: GPU Scroll Progress, Sliding Ink Pill Tabs,
+ *    IntersectionObserver Scroll Reveal (once), Instant Zero-Re-Render Hamburger Accordion Menu & Bot Inspector
+ *  - rAF-throttled Risk % Simulator
  *  - Metric Standard: STRICT Avg RR Only.
  */
-import "./styles/liquid-glass.css";
+import "./styles/crisp-desk.css";
 import { icon } from "./ui/icons.js";
 import {
   hydrateSandboxBundle,
@@ -23,12 +23,12 @@ import {
   fetchLiveTelemetry,
 } from "./api/client.js";
 
-const NAV_ITEMS = [
-  { id: "overview", label: "Tổng Quan & Xếp Hạng Combo", short: "Tổng Quan", ico: "trophy", badge: "10" },
-  { id: "combo", label: "Ghép Combo Tùy Chỉnh", short: "Ghép Combo", ico: "combo", badge: "LAB" },
-  { id: "bots", label: "Xếp Hạng 47 Bot", short: "47 Bot", ico: "bots", badge: "47" },
-  { id: "ledger", label: "Nhật Ký Lệnh", short: "Nhật Ký", ico: "ledger", badge: "" },
-  { id: "live", label: "Kết Nối Live MT5", short: "Live MT5", ico: "live", badge: "" },
+const DESK_NAV = [
+  { id: "overview", label: "Tổng Quan" },
+  { id: "combo", label: "Ghép Combo" },
+  { id: "bots", label: "47 Bot" },
+  { id: "ledger", label: "Nhật Ký" },
+  { id: "live", label: "Live MT5" },
 ];
 
 const COMBO_SORT_OPTIONS = [
@@ -44,7 +44,7 @@ const COMBO_SORT_OPTIONS = [
 const COMBO_FILTER_OPTIONS = [
   ["ALL", "Tất cả"],
   ["PROP", "Chuẩn Quỹ"],
-  ["INTRADAY", "Intraday (Không Qua Tuần)"],
+  ["INTRADAY", "Intraday"],
   ["SWING", "Swing"],
   ["PERSONAL", "Cá Nhân"],
 ];
@@ -61,21 +61,16 @@ const BOT_SORT_OPTIONS = [
 
 const state = {
   ready: false,
-  tab: "overview", // overview | combo | bots | ledger | live
-  overviewView: "LIST", // LIST | DETAIL
+  tab: "overview",       // overview | combo | bots | ledger | live
+  overviewView: "LIST",  // LIST | DETAIL
   overviewScrollY: 0,
   activeComboId: null,
 
-  // Navigation Drawer / Collapsible Desktop Sidebar
-  navDrawerOpen: false,
-  desktopSidebarOpen: true,
-
-  // Theme & Data Mode
-  theme: "dark",
-  mode: "SANDBOX", // SANDBOX | LIVE
+  menuOpen: false,
+  theme: "light",        // light (default Crisp Editorial) | dark (Clean Carbon)
+  mode: "SANDBOX",       // SANDBOX | LIVE
   settings: loadSettings(),
 
-  // Loaded Data
   bundle: null,
   botMap: new Map(),
   sandboxTrades: [],
@@ -84,12 +79,12 @@ const state = {
   liveTrades: [],
   liveStatus: { connected: false, msg: "Chưa kết nối Worker", latencyMs: 0, lastSync: "" },
 
-  // Overview Leaderboard Sort & Filter
+  // Overview Leaderboard
   comboSort: "calmar",
   comboFilter: "ALL",
-  comboTimeRange: "ALL", // ALL | IS | OOS | 30D | 7D
+  comboTimeRange: "ALL",
 
-  // 47-Bot Leaderboard Sort & Filter
+  // 47-Bot Leaderboard
   botSort: "calmar",
   botFilters: {
     suite: "ALL",
@@ -100,15 +95,14 @@ const state = {
     search: "",
   },
 
-  // Active Combo Detail / Lab / Ledger Simulation State
+  // Active Selection / Risk Simulation
   selectedMagics: new Set(),
-  riskMode: "GLOBAL", // GLOBAL | DEFAULT | CUSTOM | LIVE_ACTUAL
+  riskMode: "GLOBAL",
   globalRiskPct: 0.12,
   perBotRisk: {},
   compounding: true,
   initialBalance: 10000,
 
-  // Detail & Ledger Filters
   filters: {
     accountId: "ALL",
     timeRange: "ALL",
@@ -124,31 +118,27 @@ const state = {
     hideBlacklisted: true,
   },
 
-  // Ledger
   ledgerQuery: "",
   ledgerSortKey: "closeTs",
   ledgerSortAsc: false,
   ledgerPage: 1,
 
-  // Bot Inspector Sheet
   inspectedMagic: null,
 };
 
 let equityChart = null;
 let liveTimer = null;
 let toastTimer = null;
+let revealObserver = null;
+let riskRafId = 0;
+let scrollRafId = 0;
 
-// Lightweight memo cache for Combo & 47-Bot leaderboards
 const cache = {
   comboKey: "",
   comboRows: [],
   botKey: "",
   botRows: [],
 };
-
-function isDesktopViewport() {
-  return window.innerWidth >= 1200;
-}
 
 function esc(s) {
   return String(s ?? "")
@@ -181,16 +171,105 @@ function showToast(msg) {
   el.textContent = msg;
   el.classList.add("show");
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove("show"), 2500);
+  toastTimer = setTimeout(() => el.classList.remove("show"), 2400);
 }
 
+// ─── Scroll Progress Bar (GPU scaleX via rAF) ───
+function updateScrollProgress() {
+  scrollRafId = 0;
+  const bar = document.getElementById("sprog-bar");
+  if (!bar) return;
+  const doc = document.documentElement;
+  const maxScroll = Math.max(1, doc.scrollHeight - window.innerHeight);
+  const ratio = Math.min(1, Math.max(0, window.scrollY / maxScroll));
+  bar.style.transform = `scaleX(${ratio.toFixed(4)})`;
+}
+
+window.addEventListener(
+  "scroll",
+  () => {
+    if (!scrollRafId) scrollRafId = requestAnimationFrame(updateScrollProgress);
+  },
+  { passive: true }
+);
+
+// ─── IntersectionObserver Scroll Reveal (Once Only, GPU transform + opacity) ───
+function observeReveals(root = document) {
+  const els = root.querySelectorAll(".rv:not(.in)");
+  if (!els.length) return;
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || !("IntersectionObserver" in window)) {
+    els.forEach((el) => el.classList.add("in"));
+    return;
+  }
+  if (revealObserver) revealObserver.disconnect();
+  revealObserver = new IntersectionObserver(
+    (entries) => {
+      let step = 0;
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        const target = entry.target;
+        const delay = Math.min(140, step * 35);
+        target.style.transitionDelay = `${delay}ms`;
+        target.classList.add("in");
+        revealObserver.unobserve(target);
+        step++;
+      }
+    },
+    { rootMargin: "0px 0px -16px 0px", threshold: 0.02 }
+  );
+  els.forEach((el) => revealObserver.observe(el));
+}
+
+// ─── Sliding Ink Pill Indicator (Pure GPU translate3d + scaleX) ───
+function positionSlidingInk(instant = false) {
+  const track = document.getElementById("combo-tabx");
+  const ink = document.getElementById("combo-tab-ink");
+  if (!track || !ink) return;
+  const active = track.querySelector(".tab-pill.active");
+  if (!active) return;
+  const x = active.offsetLeft;
+  const w = active.offsetWidth;
+  if (instant) {
+    ink.style.transition = "none";
+    ink.style.transform = `translate3d(${x}px, 0, 0) scaleX(${(w / 100).toFixed(4)})`;
+    ink.style.opacity = "1";
+    // Force style commit once, then restore GPU transition
+    void ink.offsetWidth;
+    ink.style.transition = "";
+  } else {
+    ink.style.transform = `translate3d(${x}px, 0, 0) scaleX(${(w / 100).toFixed(4)})`;
+    ink.style.opacity = "1";
+  }
+}
+
+window.addEventListener("resize", () => positionSlidingInk(true), { passive: true });
+
+// ─── Theme Switcher (Zero Re-Render of DOM Tree!) ───
 function applyTheme(theme) {
-  state.theme = theme === "light" ? "light" : "dark";
+  state.theme = theme === "dark" ? "dark" : "light";
   document.documentElement.setAttribute("data-theme", state.theme);
   saveSettings({ theme: state.theme });
+  const btn = document.getElementById("btn-theme");
+  if (btn) btn.innerHTML = icon(state.theme === "dark" ? "sun" : "moon");
+  const drawerBtn = document.getElementById("btn-drawer-theme");
+  if (drawerBtn) {
+    drawerBtn.innerHTML = `${icon(state.theme === "dark" ? "sun" : "moon")}<span>${state.theme === "dark" ? "Chế độ Sáng" : "Chế độ Tối"}</span>`;
+  }
   if (equityChart) equityChart.render();
 }
 
+// ─── Instant Zero-Re-Render Menu Drawer Toggle ───
+function setMenuOpen(open) {
+  state.menuOpen = Boolean(open);
+  const drawer = document.getElementById("mdraw");
+  const backdrop = document.getElementById("mdraw-backdrop");
+  const btn = document.getElementById("btn-menu");
+  if (drawer) drawer.classList.toggle("open", state.menuOpen);
+  if (backdrop) backdrop.classList.toggle("open", state.menuOpen);
+  if (btn) btn.setAttribute("aria-expanded", String(state.menuOpen));
+}
+
+// ─── Data Helpers ───
 function getActiveRawTrades() {
   return state.mode === "LIVE" ? state.liveTrades : state.sandboxTrades;
 }
@@ -208,17 +287,13 @@ function getBaseInitBalance() {
 function classifyPresetHold(preset) {
   const magics = preset.magics || [];
   if (magics.length === 0) return "SWING";
-  const allIntraday = magics.every((m) => state.botMap.get(m)?.holdClass === "INTRADAY");
-  return allIntraday ? "INTRADAY" : "SWING";
+  return magics.every((m) => state.botMap.get(m)?.holdClass === "INTRADAY") ? "INTRADAY" : "SWING";
 }
 
 function getPresetById(id) {
   return (state.bundle?.presets || []).find((p) => p.id === id) || null;
 }
 
-/**
- * Compute real metrics for ALL default preset combos (memoized for instant 60FPS sort/filter).
- */
 function getRankedCombos() {
   const raw = getActiveRawTrades();
   const latestTs = raw.length > 0 ? raw[raw.length - 1].closeTs : Math.floor(Date.now() / 1000);
@@ -256,7 +331,6 @@ function getRankedCombos() {
     cache.comboKey = key;
   }
 
-  // Filter
   const filtered = cache.comboRows.filter((item) => {
     const f = state.comboFilter;
     if (f === "PROP") return item.preset.branch === "PROP";
@@ -266,7 +340,6 @@ function getRankedCombos() {
     return true;
   });
 
-  // Sort
   const s = state.comboSort;
   const sorted = [...filtered].sort((a, b) => {
     const sa = a.stats, sb = b.stats;
@@ -276,15 +349,12 @@ function getRankedCombos() {
     if (s === "avgRr") return sb.avgRr - sa.avgRr;
     if (s === "maxDdAsc") return sa.maxDdPct - sb.maxDdPct;
     if (s === "worstDayAsc") return sa.worstDayPct - sb.worstDayPct;
-    return sb.calmar - sa.calmar; // default: calmar
+    return sb.calmar - sa.calmar;
   });
 
   return sorted.map((row, idx) => ({ ...row, rank: idx + 1 }));
 }
 
-/**
- * Compute real solo metrics for ALL 47 bots (memoized for instant #1 -> #47 ranking).
- */
 function getRankedBots() {
   const raw = getActiveRawTrades();
   const key = `${state.mode}|${raw.length}|${state.compounding}|${state.filters.accountId}`;
@@ -292,7 +362,6 @@ function getRankedBots() {
   if (cache.botKey !== key) {
     const bots = state.bundle?.bots || [];
     const initBal = getBaseInitBalance();
-    // Group trades by magic in O(N) once
     const byMagic = new Map();
     for (let i = 0; i < raw.length; i++) {
       const tr = raw[i];
@@ -384,27 +453,31 @@ function openComboDetail(presetId) {
   state.filters.holdClass = "ALL";
   state.tab = "overview";
   state.overviewView = "DETAIL";
-  render();
+  renderView();
   window.scrollTo({ top: 0, behavior: "instant" });
+  updateScrollProgress();
 }
 
 function closeComboDetail() {
   state.overviewView = "LIST";
   const targetY = state.overviewScrollY;
-  render();
-  requestAnimationFrame(() => window.scrollTo({ top: targetY, behavior: "instant" }));
+  renderView();
+  requestAnimationFrame(() => {
+    window.scrollTo({ top: targetY, behavior: "instant" });
+    updateScrollProgress();
+  });
 }
 
 function verdictBadge(verdict) {
   if (verdict === "FAIL_BLACKLIST") return `<span class="tag tag-ban">${icon("ban", "ico")} BLACKLIST</span>`;
-  if (verdict === "PASS_WARN") return `<span class="tag tag-warn">${icon("alert", "ico")} WARN</span>`;
-  return `<span class="tag tag-pass">${icon("shield", "ico")} PASS</span>`;
+  if (verdict === "PASS_WARN") return `<span class="tag tag-amber">${icon("alert", "ico")} WARN</span>`;
+  return `<span class="tag tag-emerald">${icon("shield", "ico")} PASS</span>`;
 }
 
 function holdBadge(holdClass) {
-  if (holdClass === "INTRADAY") return `<span class="tag tag-pass">INTRADAY</span>`;
-  if (holdClass === "OVERNIGHT") return `<span class="tag tag-gold">OVERNIGHT</span>`;
-  return `<span class="tag tag-warn">SWING</span>`;
+  if (holdClass === "INTRADAY") return `<span class="tag tag-emerald">INTRADAY</span>`;
+  if (holdClass === "OVERNIGHT") return `<span class="tag tag-amber">OVERNIGHT</span>`;
+  return `<span class="tag tag-muted">SWING</span>`;
 }
 
 function rankMedalHtml(rank) {
@@ -412,96 +485,25 @@ function rankMedalHtml(rank) {
   return `<div class="rank-medal ${cls}">#${rank}</div>`;
 }
 
-// ─── Chrome: Floating Topbar (☰) + Slide-Out Liquid Glass Navigation Drawer ───
-function renderChrome() {
+// ─── Persistent Chrome: Sticky Header (Right ☰) + Full-Width Accordion Menu Drawer + Inspector Shell ───
+function renderHeaderHtml() {
   const isLive = state.mode === "LIVE";
-  const drawerVisible = isDesktopViewport() ? state.desktopSidebarOpen : state.navDrawerOpen;
-  const activeNav = NAV_ITEMS.find((n) => n.id === state.tab) || NAV_ITEMS[0];
-  const presetDetail = state.tab === "overview" && state.overviewView === "DETAIL" ? getPresetById(state.activeComboId) : null;
-  const headerSub = presetDetail
-    ? `Chi tiết Combo • ${presetDetail.name}`
-    : isLive
-      ? `Live MT5 • ${state.liveStatus.msg}`
-      : `${activeNav.label} • 46/47 Clean (Avg RR)`;
+  const deskLinks = DESK_NAV.map(
+    (n) => `<button class="desk-link ${state.tab === n.id ? "active" : ""}" data-nav="${n.id}">${n.label}</button>`
+  ).join("");
 
-  const navButtons = NAV_ITEMS.map((item) => {
-    const active = state.tab === item.id;
-    const badgeHtml = item.badge
-      ? `<span class="drawer-badge mono">${item.badge}</span>`
-      : item.id === "live"
-        ? `<span class="live-dot ${state.liveStatus.connected ? "ok" : ""}"></span>`
-        : "";
-    return `
-      <button class="drawer-item ${active ? "active" : ""}" data-nav="${item.id}">
-        <span class="drawer-item-left">${icon(item.ico)}<span>${item.label}</span></span>
-        ${badgeHtml}
-      </button>
-    `;
-  }).join("");
-
-  return {
-    drawerOpenClass: drawerVisible ? "open" : "",
-    desktopSidebarClass: state.desktopSidebarOpen ? "desktop-sidebar-open" : "",
-    drawerHtml: `
-      <div class="nav-backdrop ${!isDesktopViewport() && state.navDrawerOpen ? "open" : ""}" id="nav-backdrop"></div>
-      <aside class="nav-drawer ${drawerVisible ? "open" : ""}" id="nav-drawer" aria-label="Menu điều hướng chính">
-        <div>
-          <div class="drawer-head">
-            <div class="brand-lockup" data-nav="overview">
-              <div class="brand-icon">${icon("brandMark", "ico")}</div>
-              <div style="min-width:0">
-                <div class="brand-title">BangFx Quant</div>
-                <div class="muted" style="font-size:11px">Portfolio Desk v2.0</div>
-              </div>
-            </div>
-            <button class="icon-btn" id="btn-close-drawer" aria-label="Đóng menu" style="width:36px;height:36px;min-width:36px">
-              ${icon("close")}
-            </button>
-          </div>
-
-          <nav class="drawer-nav-list">${navButtons}</nav>
+  return `
+    <header class="hdr">
+      <div class="hdr-inner">
+        <div class="brand-lockup" id="brand-home" role="button" tabindex="0">
+          <div class="brand-icon">${icon("brandMark", "ico")}</div>
+          <span class="brand-title">BangFx <span class="brand-dot">Quant</span></span>
         </div>
 
-        <div class="drawer-foot">
-          <div class="drawer-meta-box">
-            <div style="display:flex;justify-content:space-between;align-items:center">
-              <span class="muted">Nguồn dữ liệu</span>
-              <strong class="mono ${isLive && state.liveStatus.connected ? "pos" : ""}" style="color:${!isLive ? "var(--accent)" : ""}">${isLive ? "LIVE MT5" : "12M SEED"}</strong>
-            </div>
-            <div style="display:flex;justify-content:space-between;align-items:center">
-              <span class="muted">Chuẩn đo lường</span>
-              <strong class="mono">Avg RR Only</strong>
-            </div>
-            <div style="display:flex;justify-content:space-between;align-items:center">
-              <span class="muted">Bot sạch Red-Team</span>
-              <strong class="mono pos">46 / 47</strong>
-            </div>
-          </div>
+        <nav class="desk-nav" aria-label="Điều hướng nhanh">${deskLinks}</nav>
 
-          <button class="chip-btn" id="btn-drawer-theme" style="justify-content:center;height:38px;width:100%">
-            ${icon(state.theme === "dark" ? "sun" : "moon")}
-            <span>${state.theme === "dark" ? "Chuyển sang Kính Sáng" : "Chuyển sang Kính Tối"}</span>
-          </button>
-        </div>
-      </aside>
-    `,
-    topbarHtml: `
-      <header class="topbar">
-        <div class="topbar-left">
-          <button class="menu-btn" id="btn-menu" aria-label="Mở hoặc đóng menu điều hướng" aria-expanded="${drawerVisible}">
-            ${icon("menu")}
-          </button>
-          <div class="brand-lockup" id="brand-home" role="button" tabindex="0">
-            <div class="brand-icon">${icon("brandMark", "ico")}</div>
-            <div style="min-width:0">
-              <div class="brand-title">BangFx Quant Desk</div>
-              <div class="brand-sub">${esc(headerSub)}</div>
-            </div>
-          </div>
-        </div>
-
-        <div class="topbar-actions">
-          <div class="mode-switch" role="group" aria-label="Chuyển nguồn dữ liệu">
+        <div class="hdr-actions">
+          <div class="mode-switch" role="group" aria-label="Chế độ dữ liệu">
             <button class="mode-btn ${!isLive ? "active" : ""}" data-mode="SANDBOX">
               <span class="live-dot sandbox"></span><span>12M</span>
             </button>
@@ -509,115 +511,269 @@ function renderChrome() {
               <span class="live-dot ${state.liveStatus.connected ? "ok" : ""}"></span><span>Live</span>
             </button>
           </div>
-          <button class="icon-btn" id="btn-theme" title="Chuyển sáng / tối" aria-label="Chuyển giao diện Sáng Tối">
+          <button class="icon-btn" id="btn-theme" title="Chuyển Sáng / Tối" aria-label="Chuyển Sáng hoặc Tối">
             ${icon(state.theme === "dark" ? "sun" : "moon")}
           </button>
+          <button class="menu-btn" id="btn-menu" aria-label="Mở menu điều hướng" aria-expanded="${state.menuOpen}">
+            ${icon("menu")}
+          </button>
         </div>
-      </header>
-    `,
-  };
+      </div>
+    </header>
+  `;
 }
 
-// ─── OVERVIEW VIEW 1: Executive Summary (2 Tiles) + Default Combo Leaderboard (#1 -> #N) ───
-function renderOverviewLeaderboard() {
-  const ranked = getRankedCombos();
-  const top1 = ranked[0] || null;
+function renderMenuDrawerHtml() {
   const isLive = state.mode === "LIVE";
-  const totalPresets = (state.bundle?.presets || []).length;
+  return `
+    <div class="mdraw-backdrop ${state.menuOpen ? "open" : ""}" id="mdraw-backdrop"></div>
+    <aside class="mdraw ${state.menuOpen ? "open" : ""}" id="mdraw" aria-label="Menu điều hướng BangFx Quant">
+      <div>
+        <div class="mdraw-head">
+          <div class="brand-lockup" data-nav="overview">
+            <div class="brand-icon">${icon("brandMark", "ico")}</div>
+            <div>
+              <div class="brand-title">BangFx <span class="brand-dot">Quant</span></div>
+              <div class="muted" style="font-size:11px">Desk v3.0 • Chuẩn Avg RR</div>
+            </div>
+          </div>
+          <button class="icon-btn" id="btn-close-menu" aria-label="Đóng menu">${icon("close")}</button>
+        </div>
+
+        <div class="mdraw-body">
+          <button class="mdraw-direct ${state.tab === "overview" ? "active" : ""}" data-nav="overview">
+            <span class="mdraw-item-left">
+              <span class="ico-badge emerald">${icon("trophy")}</span>
+              <span>
+                <span class="mdraw-item-title">Tổng Quan &amp; Xếp Hạng Combo</span>
+                <span class="mdraw-item-sub">10 dàn Combo mặc định &amp; chi tiết</span>
+              </span>
+            </span>
+            <span class="mdraw-badge mono">10</span>
+          </button>
+
+          <details class="mdraw-acc" open>
+            <summary>
+              <span>Phân Tích &amp; Thử Nghiệm</span>
+              <span class="mdraw-chev">${icon("chevronDown")}</span>
+            </summary>
+            <div class="mdraw-acc-list">
+              <button class="mdraw-item ${state.tab === "combo" ? "active" : ""}" data-nav="combo">
+                <span class="mdraw-item-left">
+                  <span class="ico-badge amber">${icon("combo")}</span>
+                  <span>
+                    <span class="mdraw-item-title">Ghép Combo Tùy Chỉnh</span>
+                    <span class="mdraw-item-sub">Tick 47 bot &amp; kéo thử Risk %</span>
+                  </span>
+                </span>
+                <span class="mdraw-badge mono">LAB</span>
+              </button>
+
+              <button class="mdraw-item ${state.tab === "bots" ? "active" : ""}" data-nav="bots">
+                <span class="mdraw-item-left">
+                  <span class="ico-badge emerald">${icon("bots")}</span>
+                  <span>
+                    <span class="mdraw-item-title">Xếp Hạng 47 Bot</span>
+                    <span class="mdraw-item-sub">Bảng xếp hạng #1 → #47 động</span>
+                  </span>
+                </span>
+                <span class="mdraw-badge mono">47</span>
+              </button>
+
+              <button class="mdraw-item ${state.tab === "ledger" ? "active" : ""}" data-nav="ledger">
+                <span class="mdraw-item-left">
+                  <span class="ico-badge stone">${icon("ledger")}</span>
+                  <span>
+                    <span class="mdraw-item-title">Nhật Ký Lệnh</span>
+                    <span class="mdraw-item-sub">Tìm kiếm, sắp xếp &amp; kiểm tra R</span>
+                  </span>
+                </span>
+              </button>
+            </div>
+          </details>
+
+          <details class="mdraw-acc" open>
+            <summary>
+              <span>Vận Hành Live</span>
+              <span class="mdraw-chev">${icon("chevronDown")}</span>
+            </summary>
+            <div class="mdraw-acc-list">
+              <button class="mdraw-item ${state.tab === "live" ? "active" : ""}" data-nav="live">
+                <span class="mdraw-item-left">
+                  <span class="ico-badge emerald">${icon("live")}</span>
+                  <span>
+                    <span class="mdraw-item-title">Kết Nối Live MT5</span>
+                    <span class="mdraw-item-sub">${esc(state.liveStatus.msg)}</span>
+                  </span>
+                </span>
+                <span class="live-dot ${state.liveStatus.connected ? "ok" : ""}"></span>
+              </button>
+            </div>
+          </details>
+        </div>
+      </div>
+
+      <div class="mdraw-foot">
+        <div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--ink-2)">
+          <span>Dữ liệu: <strong class="mono">${isLive ? "LIVE MT5" : "12M SEED"}</strong></span>
+          <span>Bot sạch: <strong class="mono pos">46/47</strong></span>
+        </div>
+        <div class="mdraw-foot-grid">
+          <button class="btn-outline" id="btn-drawer-mode" style="height:38px;font-size:12px">
+            ${isLive ? "Dùng 12M Seed" : "Chuyển Live MT5"}
+          </button>
+          <button class="btn-outline" id="btn-drawer-theme" style="height:38px;font-size:12px">
+            ${icon(state.theme === "dark" ? "sun" : "moon")}<span>${state.theme === "dark" ? "Chế độ Sáng" : "Chế độ Tối"}</span>
+          </button>
+        </div>
+      </div>
+    </aside>
+  `;
+}
+
+// ─── Executive Top #1 Card Fragment (Updatable Without Destroying Sliding Ink!) ───
+function renderTop1TileHtml(ranked) {
+  const top1 = ranked[0] || null;
   const activeSortLabel = (COMBO_SORT_OPTIONS.find((o) => o[0] === state.comboSort) || COMBO_SORT_OPTIONS[0])[1];
 
-  const cardsHtml = ranked.map(({ preset, stats, holdCategory, propSafe, rank }) => {
-    const typeLabel = preset.branch === "PERSONAL"
-      ? `<span class="tag tag-warn">PERSONAL GROWTH</span>`
-      : holdCategory === "INTRADAY"
-        ? `<span class="tag tag-pass">STANDARD INTRADAY</span>`
-        : `<span class="tag tag-gold">PROP SWING</span>`;
+  return `
+    <div class="exec-top">
+      <span class="eyebrow amber">COMBO DẪN ĐẦU #1 • ${esc(activeSortLabel)}</span>
+      ${top1 ? `<span class="tag ${top1.propSafe ? "tag-emerald" : "tag-amber"}">${top1.propSafe ? "AN TOÀN QUỸ" : top1.preset.branch}</span>` : ""}
+    </div>
+    ${top1 ? `
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap">
+        <div style="min-width:0">
+          <h2 class="exec-heading">${esc(top1.preset.name)}</h2>
+          <p class="panel-sub">Risk chuẩn ${Number(top1.preset.defaultRisk).toFixed(2)}% • ${top1.preset.magics.length} Bot • ${top1.stats.totalTrades} lệnh</p>
+        </div>
+        <button class="btn-cta" data-open-combo="${esc(top1.preset.id)}">
+          <span>Xem chi tiết #1</span>${icon("arrowRight")}
+        </button>
+      </div>
+      <div class="exec-stat-row">
+        <div class="exec-mini">
+          <span class="exec-mini-lbl">Net Return</span>
+          <span class="exec-mini-val mono ${top1.stats.netReturnPct >= 0 ? "pos" : "neg"}">${fmtPct(top1.stats.netReturnPct, 1)}</span>
+        </div>
+        <div class="exec-mini">
+          <span class="exec-mini-lbl">Calmar / RR</span>
+          <span class="exec-mini-val mono amber">${top1.stats.calmar.toFixed(1)} • ${top1.stats.avgRr.toFixed(2)}x</span>
+        </div>
+        <div class="exec-mini">
+          <span class="exec-mini-lbl">MaxDD / WDay</span>
+          <span class="exec-mini-val mono neg">-${top1.stats.maxDdPct.toFixed(1)}% / -${top1.stats.worstDayPct.toFixed(1)}%</span>
+        </div>
+      </div>
+    ` : `<p class="muted">Không có Combo nào khớp bộ lọc hiện tại.</p>`}
+  `;
+}
 
-    return `
-      <article class="glass-panel glass-interactive combo-rank-card" data-open-combo="${esc(preset.id)}" role="button" tabindex="0">
-        <div class="combo-rank-head">
-          <div class="combo-rank-id">
-            ${rankMedalHtml(rank)}
-            <div style="min-width:0">
-              <div class="combo-name">${esc(preset.name)}</div>
-              <div class="combo-tags">
-                ${typeLabel}
-                <span class="tag tag-muted mono">${preset.magics.length} Bot</span>
-                <span class="tag tag-muted mono">Risk ${Number(preset.defaultRisk).toFixed(2)}%</span>
-                ${propSafe ? `<span class="tag tag-pass">${icon("shield", "ico")} AN TOÀN QUỸ</span>` : ""}
+// ─── Combo Leaderboard Cards Fragment ───
+function renderComboCardsHtml(ranked) {
+  if (!ranked.length) {
+    return `<div class="card panel"><p class="muted">Không có Combo nào khớp bộ lọc hiện tại.</p></div>`;
+  }
+  return ranked
+    .map(({ preset, stats, holdCategory, propSafe, rank }) => {
+      const typeLabel = preset.branch === "PERSONAL"
+        ? `<span class="tag tag-amber">PERSONAL GROWTH</span>`
+        : holdCategory === "INTRADAY"
+          ? `<span class="tag tag-emerald">STANDARD INTRADAY</span>`
+          : `<span class="tag tag-muted">PROP SWING</span>`;
+
+      return `
+        <article class="card card-interactive combo-rank-card rv" data-open-combo="${esc(preset.id)}" role="button" tabindex="0">
+          <div class="combo-rank-head">
+            <div class="combo-rank-id">
+              ${rankMedalHtml(rank)}
+              <div style="min-width:0">
+                <div class="combo-name">${esc(preset.name)}</div>
+                <div class="combo-tags">
+                  ${typeLabel}
+                  <span class="tag tag-muted mono">${preset.magics.length} Bot</span>
+                  <span class="tag tag-muted mono">Risk ${Number(preset.defaultRisk).toFixed(2)}%</span>
+                  ${propSafe ? `<span class="tag tag-emerald">${icon("shield", "ico")} AN TOÀN QUỸ</span>` : ""}
+                </div>
               </div>
             </div>
-          </div>
-          <span class="combo-cta"><span>Xem chi tiết</span>${icon("arrowRight")}</span>
-        </div>
-
-        <div class="combo-body">
-          <div class="combo-metrics">
-            <div class="metric-cell">
-              <span class="metric-lbl">Net Return</span>
-              <span class="metric-val mono ${stats.netReturnPct >= 0 ? "pos" : "neg"}">${fmtPct(stats.netReturnPct, 1)}</span>
-            </div>
-            <div class="metric-cell">
-              <span class="metric-lbl">Lãi TB/Tháng</span>
-              <span class="metric-val mono ${stats.avgMonthlyPct >= 0 ? "pos" : "neg"}">${fmtPct(stats.avgMonthlyPct, 2)}</span>
-            </div>
-            <div class="metric-cell">
-              <span class="metric-lbl">PF (IS/OOS)</span>
-              <span class="metric-val mono">${stats.profitFactor.toFixed(2)} <small class="muted">(${stats.pfOos.toFixed(1)})</small></span>
-            </div>
-            <div class="metric-cell">
-              <span class="metric-lbl">Avg RR</span>
-              <span class="metric-val mono" style="color:var(--accent)">${stats.avgRr.toFixed(2)}x</span>
-            </div>
-            <div class="metric-cell">
-              <span class="metric-lbl">MaxDD</span>
-              <span class="metric-val mono neg">-${stats.maxDdPct.toFixed(2)}%</span>
-            </div>
-            <div class="metric-cell">
-              <span class="metric-lbl">Worst Day</span>
-              <span class="metric-val mono ${stats.worstDayPct < 2.5 ? "pos" : "warn"}">-${stats.worstDayPct.toFixed(2)}%</span>
-            </div>
-            <div class="metric-cell">
-              <span class="metric-lbl">Calmar</span>
-              <span class="metric-val mono">${stats.calmar.toFixed(1)}</span>
-            </div>
-            <div class="metric-cell">
-              <span class="metric-lbl">Tháng Xanh</span>
-              <span class="metric-val mono">${stats.greenMonths}/${stats.totalMonths}</span>
-            </div>
+            <span class="combo-cta"><span>Xem chi tiết</span>${icon("arrowRight")}</span>
           </div>
 
-          <div class="combo-spark-wrap">
-            <div style="display:flex;justify-content:space-between;align-items:center;font-size:10.5px">
-              <span class="muted">Đường cong vốn</span>
-              <span class="mono muted">${stats.totalTrades} lệnh</span>
+          <div class="combo-body">
+            <div class="combo-metrics">
+              <div class="metric-cell">
+                <span class="metric-lbl">Net Return</span>
+                <span class="metric-val mono ${stats.netReturnPct >= 0 ? "pos" : "neg"}">${fmtPct(stats.netReturnPct, 1)}</span>
+              </div>
+              <div class="metric-cell">
+                <span class="metric-lbl">Lãi TB/Tháng</span>
+                <span class="metric-val mono ${stats.avgMonthlyPct >= 0 ? "pos" : "neg"}">${fmtPct(stats.avgMonthlyPct, 2)}</span>
+              </div>
+              <div class="metric-cell">
+                <span class="metric-lbl">PF (IS/OOS)</span>
+                <span class="metric-val mono">${stats.profitFactor.toFixed(2)} <small class="muted">(${stats.pfOos.toFixed(1)})</small></span>
+              </div>
+              <div class="metric-cell">
+                <span class="metric-lbl">Avg RR</span>
+                <span class="metric-val mono amber">${stats.avgRr.toFixed(2)}x</span>
+              </div>
+              <div class="metric-cell">
+                <span class="metric-lbl">MaxDD</span>
+                <span class="metric-val mono neg">-${stats.maxDdPct.toFixed(2)}%</span>
+              </div>
+              <div class="metric-cell">
+                <span class="metric-lbl">Worst Day</span>
+                <span class="metric-val mono ${stats.worstDayPct < 2.5 ? "pos" : "warn"}">-${stats.worstDayPct.toFixed(2)}%</span>
+              </div>
+              <div class="metric-cell">
+                <span class="metric-lbl">Calmar</span>
+                <span class="metric-val mono">${stats.calmar.toFixed(1)}</span>
+              </div>
+              <div class="metric-cell">
+                <span class="metric-lbl">Tháng Xanh</span>
+                <span class="metric-val mono">${stats.greenMonths}/${stats.totalMonths}</span>
+              </div>
             </div>
-            ${renderMiniSparkline(stats.equityCurve, 210, 46, `cb_${preset.id}`)}
-          </div>
-        </div>
 
-        <div class="combo-rank-foot">
-          <span>${esc(preset.note)}</span>
-          <span class="mono">R² ${stats.r2.toFixed(1)}% • WR ${stats.winratePct.toFixed(1)}%</span>
-        </div>
-      </article>
-    `;
-  }).join("");
+            <div class="combo-spark-wrap">
+              <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px">
+                <span class="muted">Đường cong vốn</span>
+                <span class="mono muted">${stats.totalTrades} lệnh</span>
+              </div>
+              ${renderMiniSparkline(stats.equityCurve, 210, 44, `cb_${preset.id}`)}
+            </div>
+          </div>
+
+          <div class="combo-rank-foot">
+            <span>${esc(preset.note)}</span>
+            <span class="mono">R² ${stats.r2.toFixed(1)}% • WR ${stats.winratePct.toFixed(1)}%</span>
+          </div>
+        </article>
+      `;
+    })
+    .join("");
+}
+
+// ─── OVERVIEW VIEW 1: Executive Summary (2 Cards) + Sliding Ink Filter + Full Combo Leaderboard ───
+function renderOverviewLeaderboard() {
+  const ranked = getRankedCombos();
+  const isLive = state.mode === "LIVE";
+  const totalPresets = (state.bundle?.presets || []).length;
 
   return `
     <div class="view-section">
-      <!-- TẦNG 1: 2 Ô THÔNG TIN TỔNG QUÁT (EXECUTIVE SUMMARY) -->
       <div class="exec-grid">
-        <article class="glass-panel exec-tile">
-          <div class="exec-eyebrow">
-            <span>Trạng Thái Hệ Thống &amp; Nguồn Dữ Liệu</span>
-            <span class="tag ${isLive && state.liveStatus.connected ? "tag-pass" : "tag-gold"} mono">
+        <article class="card exec-tile">
+          <div class="exec-top">
+            <span class="eyebrow">TỔNG QUAN DANH MỤC</span>
+            <span class="tag ${isLive && state.liveStatus.connected ? "tag-emerald" : "tag-amber"} mono">
               ${isLive ? "LIVE MT5" : "12M REAL SEED"}
             </span>
           </div>
           <div>
-            <h1 class="exec-main-title">${isLive ? `Đồng Bộ Live MT5 (${state.liveAccounts.length} TK)` : "Kho Dữ Liệu Kiểm Định 12M M1-Exact"}</h1>
-            <p class="panel-sub">${isLive ? esc(state.liveStatus.msg) : "Vantage Pure UTC • Warmup 30d đã loại • Chuẩn Avg RR thực tế"}</p>
+            <h1 class="exec-heading">${isLive ? `Đồng Bộ <span class="em">Live MT5</span> (${state.liveAccounts.length} TK)` : `Dữ Liệu Kiểm Định <span class="em">12M M1-Exact</span>`}</h1>
+            <p class="panel-sub">${isLive ? esc(state.liveStatus.msg) : "Vantage Pure UTC • Warmup 30d đã loại • Thước đo chuẩn Avg RR"}</p>
           </div>
           <div class="exec-stat-row">
             <div class="exec-mini">
@@ -635,45 +791,17 @@ function renderOverviewLeaderboard() {
           </div>
         </article>
 
-        <article class="glass-panel exec-tile">
-          <div class="exec-eyebrow">
-            <span>Combo Dẫn Đầu #1 (${esc(activeSortLabel)})</span>
-            ${top1 ? `<span class="tag ${top1.propSafe ? "tag-pass" : "tag-warn"}">${top1.propSafe ? "AN TOÀN QUỸ" : top1.preset.branch}</span>` : ""}
-          </div>
-          ${top1 ? `
-            <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap">
-              <div style="min-width:0">
-                <h2 class="exec-main-title">${esc(top1.preset.name)}</h2>
-                <p class="panel-sub">Risk chuẩn ${Number(top1.preset.defaultRisk).toFixed(2)}% • ${top1.preset.magics.length} Bot • ${top1.stats.totalTrades} lệnh</p>
-              </div>
-              <button class="btn-primary" data-open-combo="${esc(top1.preset.id)}">
-                <span>Xem chi tiết #1</span>${icon("arrowRight")}
-              </button>
-            </div>
-            <div class="exec-stat-row">
-              <div class="exec-mini">
-                <span class="exec-mini-lbl">Net Return</span>
-                <span class="exec-mini-val mono ${top1.stats.netReturnPct >= 0 ? "pos" : "neg"}">${fmtPct(top1.stats.netReturnPct, 1)}</span>
-              </div>
-              <div class="exec-mini">
-                <span class="exec-mini-lbl">Calmar / RR</span>
-                <span class="exec-mini-val mono" style="color:var(--accent)">${top1.stats.calmar.toFixed(1)} • ${top1.stats.avgRr.toFixed(2)}x</span>
-              </div>
-              <div class="exec-mini">
-                <span class="exec-mini-lbl">MaxDD / WDay</span>
-                <span class="exec-mini-val mono neg">-${top1.stats.maxDdPct.toFixed(1)}% / -${top1.stats.worstDayPct.toFixed(1)}%</span>
-              </div>
-            </div>
-          ` : `<p class="muted">Không có Combo nào khớp bộ lọc hiện tại.</p>`}
+        <article class="card exec-tile" id="exec-top1-slot">
+          ${renderTop1TileHtml(ranked)}
         </article>
       </div>
 
-      <!-- THANH SORT & FILTER XẾP HẠNG COMBO -->
-      <section class="glass-panel control-bar" aria-label="Sắp xếp và lọc xếp hạng Combo">
+      <section class="card control-bar" aria-label="Sắp xếp và lọc xếp hạng Combo">
         <div class="control-row" style="justify-content:space-between">
-          <div class="control-group">
+          <div class="tabx" id="combo-tabx" role="tablist" aria-label="Lọc loại Combo">
+            <span class="tab-ink" id="combo-tab-ink" aria-hidden="true"></span>
             ${COMBO_FILTER_OPTIONS.map(([k, lbl]) => `
-              <button class="chip-btn ${state.comboFilter === k ? "active" : ""}" data-combo-filter="${k}">${lbl}</button>
+              <button class="tab-pill ${state.comboFilter === k ? "active" : ""}" role="tab" aria-selected="${state.comboFilter === k}" data-combo-filter="${k}">${lbl}</button>
             `).join("")}
           </div>
 
@@ -692,17 +820,29 @@ function renderOverviewLeaderboard() {
         </div>
       </section>
 
-      <!-- TẦNG CHÍNH: DANH SÁCH XẾP HẠNG TOÀN BỘ COMBO (#1 -> #N) -->
       <section aria-label="Bảng xếp hạng toàn bộ Combo mặc định">
-        <div class="leaderboard-list">
-          ${cardsHtml || '<div class="glass-panel chart-panel"><p class="muted">Không có Combo nào khớp bộ lọc.</p></div>'}
+        <div class="leaderboard-list" id="combo-leaderboard-region">
+          ${renderComboCardsHtml(ranked)}
         </div>
       </section>
     </div>
   `;
 }
 
-// ─── Filter & Risk Simulator Ribbon (For Combo Detail, Lab & Ledger) ───
+// ─── Partial Update for Overview Leaderboard (Zero Tab-Bar Destruction -> Silky Sliding Ink!) ───
+function refreshOverviewListRegion() {
+  const ranked = getRankedCombos();
+  const top1Slot = document.getElementById("exec-top1-slot");
+  const listSlot = document.getElementById("combo-leaderboard-region");
+  if (top1Slot) top1Slot.innerHTML = renderTop1TileHtml(ranked);
+  if (listSlot) {
+    listSlot.innerHTML = renderComboCardsHtml(ranked);
+    observeReveals(listSlot);
+  }
+  bindComboOpenHandlers(document);
+}
+
+// ─── Filter & Risk Simulator Ribbon (Detail / Lab / Ledger) ───
 function renderControlBar(compactMode = false) {
   const f = state.filters;
   const accounts = state.mode === "LIVE"
@@ -721,7 +861,7 @@ function renderControlBar(compactMode = false) {
   ];
 
   return `
-    <section class="glass-panel control-bar" aria-label="Bộ lọc và mô phỏng Risk">
+    <section class="card control-bar" aria-label="Bộ lọc và mô phỏng Risk">
       <div class="control-row">
         <select class="pill-select" data-filter="accountId" aria-label="Tài khoản">
           ${accounts.map((a) => `<option value="${esc(a.id)}" ${f.accountId === a.id ? "selected" : ""}>${esc(a.label)}</option>`).join("")}
@@ -790,17 +930,14 @@ function renderControlBar(compactMode = false) {
 }
 
 // ─── OVERVIEW VIEW 2: Full Combo Detail Drill-Down ───
-function renderOverviewDetail(stats) {
+function renderOverviewDetailContent(stats) {
   const preset = getPresetById(state.activeComboId);
-  const rankedList = getRankedCombos();
-  const rankEntry = rankedList.find((r) => r.preset.id === state.activeComboId);
-  const rankNum = rankEntry ? rankEntry.rank : 1;
-
   const dailyPctRatio = Math.min(100, (stats.worstDayPct / 5.0) * 100);
   const totalDdRatio = Math.min(100, (stats.maxDdPct / 10.0) * 100);
   const dailyTone = stats.worstDayPct < 2.5 ? "safe" : stats.worstDayPct < 4.0 ? "caution" : "danger";
   const ddTone = stats.maxDdPct < 5.0 ? "safe" : stats.maxDdPct < 8.0 ? "caution" : "danger";
   const openPosCount = state.mode === "LIVE" ? state.livePositions.length : 0;
+  const memberMagics = preset ? preset.magics : Array.from(state.selectedMagics);
 
   const heatCells = stats.months.map((m) => {
     const r = m.retPct;
@@ -837,14 +974,12 @@ function renderOverviewDetail(stats) {
       </div>`;
   }).join("");
 
-  // Constituent Bots inside this Combo (Click any bot -> opens Bot Inspector Sheet!)
-  const memberMagics = preset ? preset.magics : Array.from(state.selectedMagics);
   const memberCards = memberMagics.map((m) => {
     const bot = state.botMap.get(m);
     const bs = stats.botStatsMap.get(m);
     if (!bot) return "";
     return `
-      <button class="glass-panel glass-interactive bot-rank-card" data-inspect-magic="${bot.magic}">
+      <button class="card card-interactive bot-rank-card" data-inspect-magic="${bot.magic}">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
           <div style="min-width:0">
             <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
@@ -852,7 +987,7 @@ function renderOverviewDetail(stats) {
               <strong style="font-size:13px">${esc(bot.botId)}</strong>
               <span class="tag tag-muted mono">${bot.symbol} ${bot.tf}</span>
             </div>
-            <div class="muted" style="font-size:11px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(bot.setup)}</div>
+            <div class="muted" style="font-size:11.5px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(bot.setup)}</div>
           </div>
           ${icon("chevronRight")}
         </div>
@@ -864,16 +999,176 @@ function renderOverviewDetail(stats) {
         <div class="bot-card-metrics">
           <div><span class="bm-lbl">Đóng góp ($)</span><span class="bm-val mono ${(bs?.netMoney || 0) >= 0 ? "pos" : "neg"}">${bs ? fmtUsd(bs.netMoney, true).replace(".00", "") : "$0"}</span></div>
           <div><span class="bm-lbl">PF / Lệnh</span><span class="bm-val mono">${bs ? bs.pf.toFixed(2) : "—"} <small class="muted">(${bs?.trades || 0})</small></span></div>
-          <div><span class="bm-lbl">Avg RR</span><span class="bm-val mono" style="color:var(--accent)">${bs ? bs.avgRr.toFixed(2) : bot.avgRr.toFixed(2)}x</span></div>
+          <div><span class="bm-lbl">Avg RR</span><span class="bm-val mono amber">${bs ? bs.avgRr.toFixed(2) : bot.avgRr.toFixed(2)}x</span></div>
         </div>
       </button>
     `;
   }).join("");
 
   return `
+    <div class="hero-grid">
+      <article class="card hero-card">
+        <div>
+          <div class="hero-eyebrow">
+            <span class="eyebrow">HIỆU SUẤT CHI TIẾT</span>
+            <span class="tag tag-emerald mono">${memberMagics.length} BOT • ${stats.totalTrades} LỆNH</span>
+          </div>
+          <div class="hero-balance mono">${fmtUsd(stats.endingBalance)}</div>
+          <div class="hero-subline">
+            <span class="mono ${stats.netReturnPct >= 0 ? "pos" : "neg"}" style="font-weight:700">${fmtPct(stats.netReturnPct, 1)} (${fmtUsd(stats.netMoney, true)})</span>
+            <span class="muted">•</span>
+            <span class="muted">Lãi TB/Tháng: <strong class="mono ${stats.avgMonthlyPct >= 0 ? "pos" : "neg"}">${fmtPct(stats.avgMonthlyPct, 2)}</strong></span>
+            <span class="muted">•</span>
+            <span class="muted">Tháng xanh: <strong class="mono">${stats.greenMonths}/${stats.totalMonths}</strong></span>
+          </div>
+        </div>
+
+        <div class="kpi-strip">
+          <div class="kpi-tile">
+            <span class="kpi-label">Profit Factor</span>
+            <span class="kpi-val mono ${stats.profitFactor >= 1.5 ? "pos" : ""}">${stats.profitFactor.toFixed(2)}</span>
+            <span class="kpi-meta mono">IS ${stats.pfIs.toFixed(2)} / OOS ${stats.pfOos.toFixed(2)}</span>
+          </div>
+          <div class="kpi-tile">
+            <span class="kpi-label">Avg RR (Thực tế)</span>
+            <span class="kpi-val mono amber">${stats.avgRr.toFixed(2)}x</span>
+            <span class="kpi-meta mono">Winrate ${stats.winratePct.toFixed(1)}%</span>
+          </div>
+          <div class="kpi-tile">
+            <span class="kpi-label">Calmar / R²</span>
+            <span class="kpi-val mono">${stats.calmar.toFixed(1)}</span>
+            <span class="kpi-meta mono">Độ mượt R² ${stats.r2.toFixed(1)}%</span>
+          </div>
+          <div class="kpi-tile">
+            <span class="kpi-label">Lệnh đang mở</span>
+            <span class="kpi-val mono">${openPosCount}</span>
+            <span class="kpi-meta">${state.mode === "LIVE" ? "Đồng bộ VPS" : "Chế độ 12M"}</span>
+          </div>
+        </div>
+      </article>
+
+      <article class="card gauge-card">
+        <div class="panel-head" style="margin-bottom:0">
+          <div>
+            <h2 class="panel-title">Hàng Rào An Toàn Quỹ (FTMO / Prop)</h2>
+            <p class="panel-sub">Đo trực tiếp trên cấu hình Risk đang mô phỏng</p>
+          </div>
+          <span class="tag ${ddTone === "safe" && dailyTone === "safe" ? "tag-emerald" : ddTone === "danger" ? "tag-ban" : "tag-amber"}">
+            ${ddTone === "safe" && dailyTone === "safe" ? "AN TOÀN QUỸ" : ddTone === "danger" ? "VƯỢT NGƯỠNG" : "CẨN TRỌNG"}
+          </span>
+        </div>
+
+        <div class="gauge-row">
+          <div class="gauge-head">
+            <span>Worst Day (Giới hạn Quỹ -5.0%)</span>
+            <span class="mono ${dailyTone === "danger" ? "neg" : ""}">-${stats.worstDayPct.toFixed(2)}% / 5.00%</span>
+          </div>
+          <div class="gauge-track"><div class="gauge-fill ${dailyTone}" style="width:${dailyPctRatio.toFixed(1)}%"></div></div>
+        </div>
+
+        <div class="gauge-row">
+          <div class="gauge-head">
+            <span>Max Drawdown (Giới hạn Quỹ -10.0%)</span>
+            <span class="mono ${ddTone === "danger" ? "neg" : ""}">-${stats.maxDdPct.toFixed(2)}% / 10.00%</span>
+          </div>
+          <div class="gauge-track"><div class="gauge-fill ${ddTone}" style="width:${totalDdRatio.toFixed(1)}%"></div></div>
+        </div>
+
+        <div class="subtle-box" style="padding:11px 13px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+          <div style="font-size:12px">
+            <div class="muted">Ngày lãi tốt nhất</div>
+            <strong class="mono pos">+${stats.bestDayPct.toFixed(2)}%</strong>
+          </div>
+          <div style="font-size:12px;text-align:right">
+            <div class="muted">Tỉ lệ Thắng / Thua</div>
+            <strong class="mono">${stats.winCount}W / ${stats.lossCount}L</strong>
+          </div>
+        </div>
+      </article>
+    </div>
+
+    <article class="card panel">
+      <div class="panel-head">
+        <div>
+          <h2 class="panel-title">Đường Cong Vốn &amp; Underwater Drawdown</h2>
+          <p class="panel-sub">Di chuột hoặc chạm lướt trên biểu đồ để xem từng ngày (Vạch hổ phách: ranh giới IS 6M → OOS 6M)</p>
+        </div>
+        <div class="control-group">
+          <span class="tag tag-emerald mono">Net ${fmtPct(stats.netReturnPct, 1)}</span>
+          <span class="tag tag-ban mono">MaxDD -${stats.maxDdPct.toFixed(2)}%</span>
+        </div>
+      </div>
+      <div class="chart-stage">
+        <canvas id="equity-canvas"></canvas>
+        <div id="equity-tooltip" class="chart-tooltip"></div>
+      </div>
+    </article>
+
+    <article class="card panel">
+      <div class="panel-head">
+        <div>
+          <h2 class="panel-title">Heatmap Lợi Nhuận Từng Tháng (12M)</h2>
+          <p class="panel-sub">Tỉ suất lợi nhuận từng tháng kèm tổng kết năm và trung bình tháng</p>
+        </div>
+        <span class="tag tag-amber mono">${stats.greenMonths}/${stats.totalMonths} Tháng Xanh</span>
+      </div>
+      <div class="heatmap-grid">
+        ${heatCells}
+        <div class="heat-cell summary-cell">
+          <span class="heat-ym">TỔNG NĂM</span>
+          <span class="heat-val mono ${stats.netReturnPct >= 0 ? "pos" : "neg"}">${fmtPct(stats.netReturnPct, 1)}</span>
+          <span class="heat-sub mono">${stats.totalTrades} lệnh</span>
+        </div>
+        <div class="heat-cell summary-cell">
+          <span class="heat-ym">LÃI TB / THÁNG</span>
+          <span class="heat-val mono ${stats.avgMonthlyPct >= 0 ? "pos" : "neg"}">${fmtPct(stats.avgMonthlyPct, 2)}</span>
+          <span class="heat-sub mono">Avg RR ${stats.avgRr.toFixed(2)}x</span>
+        </div>
+      </div>
+    </article>
+
+    <div class="analytics-two-col">
+      <article class="card panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">Đóng Góp Theo Mã Tài Sản</h2>
+            <p class="panel-sub">Lãi ròng ($) và Profit Factor trong ngoặc</p>
+          </div>
+        </div>
+        <div class="bar-list">${symBars || '<p class="muted">Không có dữ liệu.</p>'}</div>
+      </article>
+
+      <article class="card panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">Hiệu Suất Theo Thứ Trong Tuần (UTC)</h2>
+            <p class="panel-sub">Tổng R-Multiple tích lũy và Winrate từng thứ</p>
+          </div>
+        </div>
+        <div class="bar-list">${wdBars || '<p class="muted">Không có dữ liệu.</p>'}</div>
+      </article>
+    </div>
+
+    <article class="card panel">
+      <div class="panel-head">
+        <div>
+          <h2 class="panel-title">Bot Thành Phần Trong Combo (${memberMagics.length} Bot)</h2>
+          <p class="panel-sub">Chạm vào bất kỳ con bot nào để mở Bot Inspector chi tiết (đóng lại vẫn giữ nguyên màn hình Combo này)</p>
+        </div>
+      </div>
+      <div class="bot-cards-grid">${memberCards}</div>
+    </article>
+  `;
+}
+
+function renderOverviewDetail(stats) {
+  const preset = getPresetById(state.activeComboId);
+  const rankEntry = getRankedCombos().find((r) => r.preset.id === state.activeComboId);
+  const rankNum = rankEntry ? rankEntry.rank : 1;
+
+  return `
     <div class="view-section">
-      <!-- Sticky / Prominent Back Bar -->
-      <div class="glass-panel detail-bar">
+      <div class="card detail-bar">
         <div class="detail-bar-left">
           <button class="btn-back" id="btn-back-combos">
             ${icon("arrowLeft")}<span>Tất cả Combo</span>
@@ -884,176 +1179,59 @@ function renderOverviewDetail(stats) {
             <div class="panel-sub">${esc(preset?.note || "")}</div>
           </div>
         </div>
-        <span class="tag ${preset?.branch === "PERSONAL" ? "tag-warn" : "tag-gold"}">${esc(preset?.tag || "COMBO")}</span>
+        <span class="tag ${preset?.branch === "PERSONAL" ? "tag-amber" : "tag-emerald"}">${esc(preset?.tag || "COMBO")}</span>
       </div>
 
       ${renderControlBar(true)}
 
-      <div class="hero-grid">
-        <article class="glass-panel hero-card">
-          <div>
-            <div class="hero-eyebrow">
-              <span>${esc(preset?.name || "Combo")}</span>
-              <span class="tag tag-gold mono">${memberMagics.length} BOT • ${stats.totalTrades} LỆNH</span>
-            </div>
-            <div class="hero-balance mono">${fmtUsd(stats.endingBalance)}</div>
-            <div class="hero-subline">
-              <span class="mono ${stats.netReturnPct >= 0 ? "pos" : "neg"}" style="font-weight:700">${fmtPct(stats.netReturnPct, 1)} (${fmtUsd(stats.netMoney, true)})</span>
-              <span class="muted">•</span>
-              <span class="muted">Lãi TB/Tháng: <strong class="mono ${stats.avgMonthlyPct >= 0 ? "pos" : "neg"}">${fmtPct(stats.avgMonthlyPct, 2)}</strong></span>
-              <span class="muted">•</span>
-              <span class="muted">Tháng xanh: <strong class="mono">${stats.greenMonths}/${stats.totalMonths}</strong></span>
-            </div>
-          </div>
-
-          <div class="kpi-strip">
-            <div class="kpi-tile">
-              <span class="kpi-label">Profit Factor</span>
-              <span class="kpi-val mono ${stats.profitFactor >= 1.5 ? "pos" : ""}">${stats.profitFactor.toFixed(2)}</span>
-              <span class="kpi-meta mono">IS ${stats.pfIs.toFixed(2)} / OOS ${stats.pfOos.toFixed(2)}</span>
-            </div>
-            <div class="kpi-tile">
-              <span class="kpi-label">Avg RR (Thực tế)</span>
-              <span class="kpi-val mono" style="color:var(--accent)">${stats.avgRr.toFixed(2)}x</span>
-              <span class="kpi-meta mono">Winrate ${stats.winratePct.toFixed(1)}%</span>
-            </div>
-            <div class="kpi-tile">
-              <span class="kpi-label">Calmar / R²</span>
-              <span class="kpi-val mono">${stats.calmar.toFixed(1)}</span>
-              <span class="kpi-meta mono">Độ mượt R² ${stats.r2.toFixed(1)}%</span>
-            </div>
-            <div class="kpi-tile">
-              <span class="kpi-label">Lệnh đang mở</span>
-              <span class="kpi-val mono">${openPosCount}</span>
-              <span class="kpi-meta">${state.mode === "LIVE" ? "Đồng bộ VPS" : "Chế độ 12M"}</span>
-            </div>
-          </div>
-        </article>
-
-        <article class="glass-panel gauge-card">
-          <div class="panel-head" style="margin-bottom:0">
-            <div>
-              <h2 class="panel-title">Hàng Rào An Toàn Quỹ (FTMO / Prop)</h2>
-              <p class="panel-sub">Đo trực tiếp trên cấu hình Risk đang mô phỏng</p>
-            </div>
-            <span class="tag ${ddTone === "safe" && dailyTone === "safe" ? "tag-pass" : ddTone === "danger" ? "tag-ban" : "tag-warn"}">
-              ${ddTone === "safe" && dailyTone === "safe" ? "AN TOÀN QUỸ" : ddTone === "danger" ? "VƯỢT NGƯỠNG" : "CẨN TRỌNG"}
-            </span>
-          </div>
-
-          <div class="gauge-row">
-            <div class="gauge-head">
-              <span>Worst Day (Giới hạn Quỹ -5.0%)</span>
-              <span class="mono ${dailyTone === "danger" ? "neg" : ""}">-${stats.worstDayPct.toFixed(2)}% / 5.00%</span>
-            </div>
-            <div class="gauge-track"><div class="gauge-fill ${dailyTone}" style="width:${dailyPctRatio.toFixed(1)}%"></div></div>
-          </div>
-
-          <div class="gauge-row">
-            <div class="gauge-head">
-              <span>Max Drawdown (Giới hạn Quỹ -10.0%)</span>
-              <span class="mono ${ddTone === "danger" ? "neg" : ""}">-${stats.maxDdPct.toFixed(2)}% / 10.00%</span>
-            </div>
-            <div class="gauge-track"><div class="gauge-fill ${ddTone}" style="width:${totalDdRatio.toFixed(1)}%"></div></div>
-          </div>
-
-          <div class="glass-subtle" style="padding:11px 13px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-            <div style="font-size:12px">
-              <div class="muted">Ngày lãi tốt nhất</div>
-              <strong class="mono pos">+${stats.bestDayPct.toFixed(2)}%</strong>
-            </div>
-            <div style="font-size:12px;text-align:right">
-              <div class="muted">Tỉ lệ Thắng / Thua</div>
-              <strong class="mono">${stats.winCount}W / ${stats.lossCount}L</strong>
-            </div>
-          </div>
-        </article>
+      <div id="detail-dynamic-body" class="view-section">
+        ${renderOverviewDetailContent(stats)}
       </div>
-
-      <article class="glass-panel chart-panel">
-        <div class="panel-head">
-          <div>
-            <h2 class="panel-title">Đường Cong Vốn &amp; Underwater Drawdown</h2>
-            <p class="panel-sub">Di chuột hoặc chạm lướt trên biểu đồ để soi từng ngày (Vạch vàng: ranh giới IS 6M → OOS 6M)</p>
-          </div>
-          <div class="control-group">
-            <span class="tag tag-pass mono">Net ${fmtPct(stats.netReturnPct, 1)}</span>
-            <span class="tag tag-ban mono">MaxDD -${stats.maxDdPct.toFixed(2)}%</span>
-          </div>
-        </div>
-        <div class="chart-stage">
-          <canvas id="equity-canvas"></canvas>
-          <div id="equity-tooltip" class="chart-tooltip"></div>
-        </div>
-      </article>
-
-      <article class="glass-panel chart-panel">
-        <div class="panel-head">
-          <div>
-            <h2 class="panel-title">Heatmap Lợi Nhuận Từng Tháng (12M)</h2>
-            <p class="panel-sub">Lãi thực từng tháng kèm tổng kết năm và trung bình tháng</p>
-          </div>
-          <span class="tag tag-gold mono">${stats.greenMonths}/${stats.totalMonths} Tháng Xanh</span>
-        </div>
-        <div class="heatmap-grid">
-          ${heatCells}
-          <div class="heat-cell summary-cell">
-            <span class="heat-ym">TỔNG NĂM</span>
-            <span class="heat-val mono ${stats.netReturnPct >= 0 ? "pos" : "neg"}">${fmtPct(stats.netReturnPct, 1)}</span>
-            <span class="heat-sub mono">${stats.totalTrades} lệnh</span>
-          </div>
-          <div class="heat-cell summary-cell">
-            <span class="heat-ym">LÃI TB / THÁNG</span>
-            <span class="heat-val mono ${stats.avgMonthlyPct >= 0 ? "pos" : "neg"}">${fmtPct(stats.avgMonthlyPct, 2)}</span>
-            <span class="heat-sub mono">Avg RR ${stats.avgRr.toFixed(2)}x</span>
-          </div>
-        </div>
-      </article>
-
-      <div class="analytics-two-col">
-        <article class="glass-panel chart-panel">
-          <div class="panel-head">
-            <div>
-              <h2 class="panel-title">Đóng Góp Theo Mã Tài Sản</h2>
-              <p class="panel-sub">Lãi ròng ($) và Profit Factor trong ngoặc</p>
-            </div>
-          </div>
-          <div class="bar-list">${symBars || '<p class="muted">Không có dữ liệu.</p>'}</div>
-        </article>
-
-        <article class="glass-panel chart-panel">
-          <div class="panel-head">
-            <div>
-              <h2 class="panel-title">Hiệu Suất Theo Thứ Trong Tuần (UTC)</h2>
-              <p class="panel-sub">Tổng R-Multiple tích lũy và Winrate từng thứ</p>
-            </div>
-          </div>
-          <div class="bar-list">${wdBars || '<p class="muted">Không có dữ liệu.</p>'}</div>
-        </article>
-      </div>
-
-      <article class="glass-panel chart-panel">
-        <div class="panel-head">
-          <div>
-            <h2 class="panel-title">Bot Thành Phần Trong Combo (${memberMagics.length} Bot)</h2>
-            <p class="panel-sub">Chạm vào bất kỳ con bot nào để mở Bot Inspector chi tiết (đóng lại sẽ quay về đúng Combo này)</p>
-          </div>
-        </div>
-        <div class="bot-cards-grid">${memberCards}</div>
-      </article>
     </div>
   `;
 }
 
-// ─── TAB 2: Ghép Combo Tùy Chỉnh (Pure Simulation Lab — ZERO Save-to-Leaderboard!) ───
+// ─── TAB 2: Ghép Combo Tùy Chỉnh (Pure Simulation Lab) ───
+function renderComboLabSummaryHtml(stats) {
+  const dailyTone = stats.worstDayPct < 2.5 ? "tag-emerald" : stats.worstDayPct < 4.0 ? "tag-amber" : "tag-ban";
+  const ddTone = stats.maxDdPct < 5.0 ? "tag-emerald" : stats.maxDdPct < 8.0 ? "tag-amber" : "tag-ban";
+
+  return `
+    <div class="panel-head">
+      <div>
+        <span class="eyebrow">PHÒNG THÍ NGHIỆM</span>
+        <h2 class="panel-title" style="margin-top:4px">Kết Quả Ghép Combo Tức Thì</h2>
+        <p class="panel-sub">${state.selectedMagics.size} bot đang tick • Tính lãi kép &amp; Risk % ngay lập tức</p>
+      </div>
+      <div class="control-group">
+        <span class="tag ${ddTone} mono">MaxDD -${stats.maxDdPct.toFixed(2)}%</span>
+        <span class="tag ${dailyTone} mono">WDay -${stats.worstDayPct.toFixed(2)}%</span>
+      </div>
+    </div>
+
+    <div class="kpi-strip">
+      <div class="kpi-tile"><span class="kpi-label">Net Return 12M</span><span class="kpi-val mono ${stats.netReturnPct >= 0 ? "pos" : "neg"}">${fmtPct(stats.netReturnPct, 1)}</span><span class="kpi-meta mono">TB ${fmtPct(stats.avgMonthlyPct, 2)}/th</span></div>
+      <div class="kpi-tile"><span class="kpi-label">Profit Factor</span><span class="kpi-val mono">${stats.profitFactor.toFixed(2)}</span><span class="kpi-meta mono">IS ${stats.pfIs.toFixed(2)} / OOS ${stats.pfOos.toFixed(2)}</span></div>
+      <div class="kpi-tile"><span class="kpi-label">Avg RR / WR</span><span class="kpi-val mono amber">${stats.avgRr.toFixed(2)}x</span><span class="kpi-meta mono">WR ${stats.winratePct.toFixed(1)}% • ${stats.totalTrades} lệnh</span></div>
+      <div class="kpi-tile"><span class="kpi-label">Calmar / Tháng Xanh</span><span class="kpi-val mono">${stats.calmar.toFixed(1)}</span><span class="kpi-meta mono">${stats.greenMonths}/${stats.totalMonths} xanh • R² ${stats.r2.toFixed(0)}%</span></div>
+    </div>
+
+    <div class="subtle-box" style="padding:12px;margin-top:12px">
+      <div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:6px">
+        <span class="muted">ĐƯỜNG CONG VỐN MÔ PHỎNG</span>
+        <strong class="mono">${fmtUsd(stats.endingBalance)}</strong>
+      </div>
+      ${renderMiniSparkline(stats.equityCurve, 440, 66, "lab_eq")}
+    </div>
+  `;
+}
+
 function renderComboLabTab(stats) {
   const presets = state.bundle?.presets || [];
   const bots = state.bundle?.bots || [];
-  const dailyTone = stats.worstDayPct < 2.5 ? "tag-pass" : stats.worstDayPct < 4.0 ? "tag-warn" : "tag-ban";
-  const ddTone = stats.maxDdPct < 5.0 ? "tag-pass" : stats.maxDdPct < 8.0 ? "tag-warn" : "tag-ban";
 
   const quickLoadChips = presets.map((p) => `
-    <button class="chip-btn" data-lab-preset="${esc(p.id)}" title="Nạp danh sách bot của ${esc(p.name)} để thử nghiệm">
+    <button class="chip-btn" data-lab-preset="${esc(p.id)}">
       ${esc(p.name.split("(")[0].trim())} (${p.magics.length})
     </button>
   `).join("");
@@ -1077,7 +1255,7 @@ function renderComboLabTab(stats) {
             ${esc(b.suite)} • ${esc(b.tier)} • OOS PF ${b.pfOos.toFixed(2)} • Avg RR ${b.avgRr.toFixed(2)}x
           </div>
         </div>
-        <input type="number" class="mini-risk-input" step="0.02" min="0.02" max="2.0" value="${Number(curRisk).toFixed(2)}" data-bot-risk="${b.magic}" title="Risk % riêng cho bot ${b.magic}" aria-label="Risk phần trăm bot ${b.magic}" />
+        <input type="number" class="mini-risk-input" step="0.02" min="0.02" max="2.0" value="${Number(curRisk).toFixed(2)}" data-bot-risk="${b.magic}" aria-label="Risk phần trăm bot ${b.magic}" />
       </div>
     `;
   }).join("");
@@ -1085,53 +1263,28 @@ function renderComboLabTab(stats) {
   return `
     <div class="view-section">
       ${renderControlBar(false)}
-
       <div class="split-layout">
         <div style="display:flex;flex-direction:column;gap:14px">
-          <article class="glass-panel chart-panel">
-            <div class="panel-head">
-              <div>
-                <h2 class="panel-title">Phòng Thí Nghiệm Ghép Combo Tức Thì</h2>
-                <p class="panel-sub">${state.selectedMagics.size} bot đang tick • Tính lãi kép &amp; Risk % ngay lập tức (không ghi đè Bảng Xếp Hạng)</p>
-              </div>
-              <div class="control-group">
-                <span class="tag ${ddTone} mono">MaxDD -${stats.maxDdPct.toFixed(2)}%</span>
-                <span class="tag ${dailyTone} mono">WDay -${stats.worstDayPct.toFixed(2)}%</span>
-              </div>
-            </div>
-
-            <div class="kpi-strip">
-              <div class="kpi-tile"><span class="kpi-label">Net Return 12M</span><span class="kpi-val mono ${stats.netReturnPct >= 0 ? "pos" : "neg"}">${fmtPct(stats.netReturnPct, 1)}</span><span class="kpi-meta mono">TB ${fmtPct(stats.avgMonthlyPct, 2)}/th</span></div>
-              <div class="kpi-tile"><span class="kpi-label">Profit Factor</span><span class="kpi-val mono">${stats.profitFactor.toFixed(2)}</span><span class="kpi-meta mono">IS ${stats.pfIs.toFixed(2)} / OOS ${stats.pfOos.toFixed(2)}</span></div>
-              <div class="kpi-tile"><span class="kpi-label">Avg RR / WR</span><span class="kpi-val mono" style="color:var(--accent)">${stats.avgRr.toFixed(2)}x</span><span class="kpi-meta mono">WR ${stats.winratePct.toFixed(1)}% • ${stats.totalTrades} lệnh</span></div>
-              <div class="kpi-tile"><span class="kpi-label">Calmar / Tháng Xanh</span><span class="kpi-val mono">${stats.calmar.toFixed(1)}</span><span class="kpi-meta mono">${stats.greenMonths}/${stats.totalMonths} xanh • R² ${stats.r2.toFixed(0)}%</span></div>
-            </div>
-
-            <div class="glass-subtle" style="padding:12px;margin-top:12px">
-              <div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:6px">
-                <span class="muted">ĐƯỜNG CONG VỐN MÔ PHỎNG</span>
-                <strong class="mono">${fmtUsd(stats.endingBalance)}</strong>
-              </div>
-              ${renderMiniSparkline(stats.equityCurve, 440, 68, "lab_eq")}
-            </div>
+          <article class="card panel" id="lab-summary-slot">
+            ${renderComboLabSummaryHtml(stats)}
           </article>
 
-          <article class="glass-panel chart-panel">
+          <article class="card panel">
             <div class="panel-head">
               <div>
-                <h2 class="panel-title">Nạp Nhanh Khung Mẫu Để Chỉnh Sửa</h2>
-                <p class="panel-sub">Chọn 1 bộ gốc rồi tick thêm/bớt bot bên cạnh để thử nghiệm</p>
+                <h2 class="panel-title">Nạp Nhanh Khung Mẫu Để Thử Nghiệm</h2>
+                <p class="panel-sub">Chọn 1 bộ gốc rồi tick thêm/bớt bot bên cạnh</p>
               </div>
             </div>
             <div class="control-row">${quickLoadChips}</div>
           </article>
         </div>
 
-        <article class="glass-panel chart-panel">
+        <article class="card panel">
           <div class="panel-head">
             <div>
               <h2 class="panel-title">Tick Chọn Bot (Magic 92001–92047)</h2>
-              <p class="panel-sub">Bấm tên bot để soi Bot Inspector • Nhập Risk % riêng ở ô bên phải</p>
+              <p class="panel-sub">Bấm tên bot để soi Bot Inspector • Nhập Risk % riêng bên phải</p>
             </div>
             <div class="control-group">
               <button class="chip-btn" data-bulk="CLEAN_PROP">Chỉ Prop Sạch</button>
@@ -1148,58 +1301,66 @@ function renderComboLabTab(stats) {
 }
 
 // ─── TAB 3: Xếp Hạng 47 Bot Riêng (#1 -> #47) ───
+function renderBotCardsHtml(ranked) {
+  if (!ranked.length) {
+    return `<div class="card panel"><p class="muted">Không có bot nào khớp bộ lọc.</p></div>`;
+  }
+  return ranked
+    .map(({ bot, stats, rank }) => {
+      const isBan = bot.verdict === "FAIL_BLACKLIST";
+      return `
+        <button class="card card-interactive bot-rank-card rv ${isBan ? "blacklisted" : ""}" data-inspect-magic="${bot.magic}">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">
+            <div style="display:flex;align-items:flex-start;gap:10px;min-width:0;flex:1">
+              ${rankMedalHtml(rank)}
+              <div style="min-width:0">
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                  <span class="mono" style="font-weight:800;color:var(--accent)">M:${bot.magic}</span>
+                  <strong style="font-size:13.5px">${esc(bot.botId)}</strong>
+                  <span class="tag tag-muted mono">${bot.symbol} ${bot.tf}</span>
+                </div>
+                <div class="muted" style="font-size:11.5px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(bot.setup)}</div>
+              </div>
+            </div>
+            ${icon("chevronRight")}
+          </div>
+
+          <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap">
+            ${verdictBadge(bot.verdict)}
+            ${holdBadge(bot.holdClass)}
+            <span class="tag tag-muted">${esc(bot.suite)} • ${esc(bot.tier)}</span>
+            <span class="tag tag-muted mono">Risk ${bot.defaultRisk.toFixed(2)}%</span>
+          </div>
+
+          <div class="bot-card-metrics">
+            <div><span class="bm-lbl">Net %</span><span class="bm-val mono ${stats.netReturnPct >= 0 ? "pos" : "neg"}">${fmtPct(stats.netReturnPct, 1)}</span></div>
+            <div><span class="bm-lbl">PF</span><span class="bm-val mono">${stats.profitFactor.toFixed(2)}</span></div>
+            <div><span class="bm-lbl">Avg RR</span><span class="bm-val mono amber">${stats.avgRr.toFixed(2)}x</span></div>
+            <div><span class="bm-lbl">MaxDD</span><span class="bm-val mono neg">-${stats.maxDdPct.toFixed(2)}%</span></div>
+            <div><span class="bm-lbl">Calmar</span><span class="bm-val mono">${stats.calmar.toFixed(1)}</span></div>
+            <div><span class="bm-lbl">Lệnh / WR</span><span class="bm-val mono">${stats.totalTrades} <small class="muted">(${stats.winratePct.toFixed(0)}%)</small></span></div>
+          </div>
+
+          <div style="padding-top:4px">
+            ${renderMiniSparkline(stats.equityCurve, 220, 34, `bt_${bot.magic}`)}
+          </div>
+        </button>
+      `;
+    })
+    .join("");
+}
+
 function renderBotsLeaderboardTab() {
   const ranked = getRankedBots();
   const bf = state.botFilters;
 
-  const cards = ranked.map(({ bot, stats, rank }) => {
-    const isBan = bot.verdict === "FAIL_BLACKLIST";
-    return `
-      <button class="glass-panel glass-interactive bot-rank-card ${isBan ? "blacklisted" : ""}" data-inspect-magic="${bot.magic}">
-        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">
-          <div style="display:flex;align-items:flex-start;gap:10px;min-width:0;flex:1">
-            ${rankMedalHtml(rank)}
-            <div style="min-width:0">
-              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-                <span class="mono" style="font-weight:800;color:var(--accent)">M:${bot.magic}</span>
-                <strong style="font-size:13.5px">${esc(bot.botId)}</strong>
-                <span class="tag tag-muted mono">${bot.symbol} ${bot.tf}</span>
-              </div>
-              <div class="muted" style="font-size:11px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(bot.setup)}</div>
-            </div>
-          </div>
-          ${icon("chevronRight")}
-        </div>
-
-        <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap">
-          ${verdictBadge(bot.verdict)}
-          ${holdBadge(bot.holdClass)}
-          <span class="tag tag-muted">${esc(bot.suite)} • ${esc(bot.tier)}</span>
-          <span class="tag tag-muted mono">Risk ${bot.defaultRisk.toFixed(2)}%</span>
-        </div>
-
-        <div class="bot-card-metrics">
-          <div><span class="bm-lbl">Net %</span><span class="bm-val mono ${stats.netReturnPct >= 0 ? "pos" : "neg"}">${fmtPct(stats.netReturnPct, 1)}</span></div>
-          <div><span class="bm-lbl">PF</span><span class="bm-val mono">${stats.profitFactor.toFixed(2)}</span></div>
-          <div><span class="bm-lbl">Avg RR</span><span class="bm-val mono" style="color:var(--accent)">${stats.avgRr.toFixed(2)}x</span></div>
-          <div><span class="bm-lbl">MaxDD</span><span class="bm-val mono neg">-${stats.maxDdPct.toFixed(2)}%</span></div>
-          <div><span class="bm-lbl">Calmar</span><span class="bm-val mono">${stats.calmar.toFixed(1)}</span></div>
-          <div><span class="bm-lbl">Lệnh / WR</span><span class="bm-val mono">${stats.totalTrades} <small class="muted">(${stats.winratePct.toFixed(0)}%)</small></span></div>
-        </div>
-
-        <div style="padding-top:4px">
-          ${renderMiniSparkline(stats.equityCurve, 220, 34, `bt_${bot.magic}`)}
-        </div>
-      </button>
-    `;
-  }).join("");
-
   return `
     <div class="view-section">
-      <section class="glass-panel control-bar" aria-label="Sắp xếp và lọc xếp hạng 47 Bot">
+      <section class="card control-bar" aria-label="Sắp xếp và lọc xếp hạng 47 Bot">
         <div class="panel-head" style="margin-bottom:2px">
           <div>
-            <h1 class="panel-title">Xếp Hạng 47 Bot Riêng (#1 → #${ranked.length})</h1>
+            <span class="eyebrow">BẢNG XẾP HẠNG ĐỘNG</span>
+            <h1 class="panel-title" id="bots-heading" style="margin-top:4px">Xếp Hạng 47 Bot Riêng (#1 → #${ranked.length})</h1>
             <p class="panel-sub">Tự động đánh số thứ hạng động theo tiêu chí chọn • Chạm vào từng bot để mở Bot Inspector</p>
           </div>
           <input id="bot-search-input" class="text-input" type="search" placeholder="Tìm Magic, mã, setup..." value="${esc(bf.search)}" style="width:220px" />
@@ -1243,9 +1404,21 @@ function renderBotsLeaderboardTab() {
         </div>
       </section>
 
-      <div class="bot-cards-grid">${cards || '<div class="glass-panel chart-panel"><p class="muted">Không có bot nào khớp bộ lọc.</p></div>'}</div>
+      <div class="bot-cards-grid" id="bots-grid-region">${renderBotCardsHtml(ranked)}</div>
     </div>
   `;
+}
+
+function refreshBotsGridRegion() {
+  const ranked = getRankedBots();
+  const grid = document.getElementById("bots-grid-region");
+  const head = document.getElementById("bots-heading");
+  if (head) head.textContent = `Xếp Hạng 47 Bot Riêng (#1 → #${ranked.length})`;
+  if (grid) {
+    grid.innerHTML = renderBotCardsHtml(ranked);
+    observeReveals(grid);
+    bindInspectorTriggers(grid);
+  }
 }
 
 // ─── TAB 4: Nhật Ký Lệnh ───
@@ -1276,9 +1449,9 @@ function renderLedgerTab(stats) {
     <tr>
       <td class="mono">${esc(t.openIso)}</td>
       <td class="mono">${esc(t.closeIso)}</td>
-      <td><button class="chip-btn" style="height:24px;padding:0 8px;font-size:11px" data-inspect-magic="${t.magic}"><span class="mono">M:${t.magic}</span></button></td>
+      <td><button class="chip-btn" style="height:26px;padding:0 8px;font-size:11px" data-inspect-magic="${t.magic}"><span class="mono">M:${t.magic}</span></button></td>
       <td class="mono"><strong>${esc(t.symbol)}</strong></td>
-      <td><span class="tag ${t.dir === "BUY" ? "tag-pass" : "tag-ban"}">${t.dir}</span></td>
+      <td><span class="tag ${t.dir === "BUY" ? "tag-emerald" : "tag-ban"}">${t.dir}</span></td>
       <td class="mono">${t.openPx.toFixed(t.symbol === "XAUUSD" || t.symbol === "NAS100" ? 2 : 5)} → ${t.closePx.toFixed(t.symbol === "XAUUSD" || t.symbol === "NAS100" ? 2 : 5)}</td>
       <td class="mono muted">${t.sl ? t.sl.toFixed(2) : "—"} / ${t.tp ? t.tp.toFixed(2) : "—"}</td>
       <td class="mono muted">${fmtUsd(t.commission + t.swap, true)}</td>
@@ -1292,9 +1465,9 @@ function renderLedgerTab(stats) {
     <div class="trade-card">
       <div class="tc-top">
         <div style="display:flex;align-items:center;gap:6px">
-          <span class="tag ${t.dir === "BUY" ? "tag-pass" : "tag-ban"}">${t.dir}</span>
+          <span class="tag ${t.dir === "BUY" ? "tag-emerald" : "tag-ban"}">${t.dir}</span>
           <strong class="mono">${esc(t.symbol)}</strong>
-          <button class="chip-btn" style="height:24px;padding:0 8px;font-size:11px" data-inspect-magic="${t.magic}"><span class="mono">M:${t.magic}</span></button>
+          <button class="chip-btn" style="height:26px;padding:0 8px;font-size:11px" data-inspect-magic="${t.magic}"><span class="mono">M:${t.magic}</span></button>
         </div>
         <strong class="mono ${t.simPnlMoney >= 0 ? "pos" : "neg"}">${fmtUsd(t.simPnlMoney, true)} (${t.rMultiple >= 0 ? "+" : ""}${t.rMultiple.toFixed(2)}R)</strong>
       </div>
@@ -1312,11 +1485,12 @@ function renderLedgerTab(stats) {
   return `
     <div class="view-section">
       ${renderControlBar(false)}
-      <article class="glass-panel chart-panel">
+      <article class="card panel">
         <div class="panel-head">
           <div>
-            <h1 class="panel-title">Nhật Ký Lệnh Chi Tiết (${sorted.length.toLocaleString("en-US")} Lệnh)</h1>
-            <p class="panel-sub">Avg RR hiện tại: <strong class="mono" style="color:var(--accent)">${stats.avgRr.toFixed(2)}x</strong> • PF ${stats.profitFactor.toFixed(2)} • WR ${stats.winratePct.toFixed(1)}%</p>
+            <span class="eyebrow">NHẬT KÝ CHI TIẾT</span>
+            <h1 class="panel-title" style="margin-top:4px">Nhật Ký Lệnh (${sorted.length.toLocaleString("en-US")} Lệnh)</h1>
+            <p class="panel-sub">Avg RR hiện tại: <strong class="mono amber">${stats.avgRr.toFixed(2)}x</strong> • PF ${stats.profitFactor.toFixed(2)} • WR ${stats.winratePct.toFixed(1)}%</p>
           </div>
           <input id="ledger-search-input" class="text-input" type="search" placeholder="Tìm lệnh, Magic, SL/TP..." value="${esc(state.ledgerQuery)}" style="width:230px" />
         </div>
@@ -1360,13 +1534,13 @@ function renderLedgerTab(stats) {
 function renderLiveTab() {
   const s = state.settings;
   const accCards = state.liveAccounts.map((a) => `
-    <div class="glass-subtle" style="padding:14px;display:flex;flex-direction:column;gap:8px">
+    <div class="subtle-box" style="padding:14px;display:flex;flex-direction:column;gap:8px">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
         <div>
           <strong>${esc(a.alias || a.account_id)}</strong>
           <div class="muted mono" style="font-size:11px">${esc(a.broker)} • ${esc(a.server)}</div>
         </div>
-        <span class="tag ${a.branch === "PROP" ? "tag-gold" : "tag-warn"}">${esc(a.branch)}</span>
+        <span class="tag ${a.branch === "PROP" ? "tag-emerald" : "tag-amber"}">${esc(a.branch)}</span>
       </div>
       <div class="bot-card-metrics">
         <div><span class="bm-lbl">Balance</span><span class="bm-val mono">${fmtUsd(a.balance)}</span></div>
@@ -1380,7 +1554,7 @@ function renderLiveTab() {
     <div class="trade-card">
       <div class="tc-top">
         <div style="display:flex;align-items:center;gap:6px">
-          <span class="tag ${p.direction === "BUY" ? "tag-pass" : "tag-ban"}">${esc(p.direction)}</span>
+          <span class="tag ${p.direction === "BUY" ? "tag-emerald" : "tag-ban"}">${esc(p.direction)}</span>
           <strong class="mono">${esc(p.symbol)}</strong>
           <span class="tag tag-muted mono">M:${p.magic_number} • ${Number(p.volume).toFixed(2)} lot</span>
         </div>
@@ -1395,10 +1569,11 @@ function renderLiveTab() {
 
   return `
     <div class="view-section">
-      <article class="glass-panel chart-panel">
+      <article class="card panel">
         <div class="panel-head">
           <div>
-            <h1 class="panel-title">Kết Nối Cloudflare Worker + MT5 Telemetry Bridge</h1>
+            <span class="eyebrow">VẬN HÀNH LIVE VPS</span>
+            <h1 class="panel-title" style="margin-top:4px">Kết Nối Cloudflare Worker + MT5 Telemetry Bridge</h1>
             <p class="panel-sub">Trạng thái: <strong class="${state.liveStatus.connected ? "pos" : "muted"}">${esc(state.liveStatus.msg)}</strong> ${state.liveStatus.latencyMs ? `(${state.liveStatus.latencyMs}ms)` : ""}</p>
           </div>
           <button class="chip-btn" id="btn-sync-live">${icon("refresh")}<span>Đồng Bộ Ngay</span></button>
@@ -1416,13 +1591,13 @@ function renderLiveTab() {
         </div>
 
         <div style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap">
-          <button class="btn-primary" id="btn-save-worker">${icon("check")}<span>Lưu &amp; Kiểm Tra Kết Nối</span></button>
-          <button class="chip-btn" id="btn-back-sandbox">Quay lại Xếp Hạng 12M</button>
+          <button class="btn-emerald" id="btn-save-worker">${icon("check")}<span>Lưu &amp; Kiểm Tra Kết Nối</span></button>
+          <button class="btn-outline" id="btn-back-sandbox">Quay lại Xếp Hạng 12M</button>
         </div>
       </article>
 
       <div class="analytics-two-col">
-        <article class="glass-panel chart-panel">
+        <article class="card panel">
           <div class="panel-head">
             <div>
               <h2 class="panel-title">Tài Khoản MT5 Đang Kết Nối (${state.liveAccounts.length})</h2>
@@ -1434,7 +1609,7 @@ function renderLiveTab() {
           </div>
         </article>
 
-        <article class="glass-panel chart-panel">
+        <article class="card panel">
           <div class="panel-head">
             <div>
               <h2 class="panel-title">Lệnh Đang Chạy Trực Tiếp (${state.livePositions.length})</h2>
@@ -1450,19 +1625,15 @@ function renderLiveTab() {
   `;
 }
 
-// ─── Bot Inspector Sheet (Preserves Underlying Combo Detail State!) ───
-function renderInspectorDrawer() {
-  const magic = state.inspectedMagic;
-  const open = magic !== null;
-  if (!open) {
-    return `
-      <div class="inspector-backdrop" id="inspector-backdrop"></div>
-      <aside class="inspector-drawer" id="inspector-drawer" aria-hidden="true"></aside>
-    `;
-  }
+// ─── Zero-Re-Render Bot Inspector Sheet ───
+function openInspector(magic) {
+  state.inspectedMagic = Number(magic);
+  const drawer = document.getElementById("inspector-drawer");
+  const backdrop = document.getElementById("inspector-backdrop");
+  if (!drawer || !backdrop) return;
 
-  const bot = state.botMap.get(magic);
-  const raw = getActiveRawTrades().filter((t) => t.magic === magic);
+  const bot = state.botMap.get(state.inspectedMagic);
+  const raw = getActiveRawTrades().filter((t) => t.magic === state.inspectedMagic);
   const bStats = computePortfolioStats(raw, {
     initialBalance: getBaseInitBalance(),
     riskMode: state.mode === "LIVE" ? "LIVE_ACTUAL" : "DEFAULT",
@@ -1480,7 +1651,7 @@ function renderInspectorDrawer() {
   const recentTrades = bStats.enrichedTrades.slice(-12).reverse().map((t) => `
     <div style="display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid var(--divider);font-size:12px">
       <div>
-        <span class="tag ${t.dir === "BUY" ? "tag-pass" : "tag-ban"}" style="margin-right:5px">${t.dir}</span>
+        <span class="tag ${t.dir === "BUY" ? "tag-emerald" : "tag-ban"}" style="margin-right:5px">${t.dir}</span>
         <span class="mono muted">${esc(t.closeIso)}</span>
       </div>
       <strong class="mono ${t.rMultiple >= 0 ? "pos" : "neg"}">${t.rMultiple >= 0 ? "+" : ""}${t.rMultiple.toFixed(2)}R</strong>
@@ -1494,121 +1665,177 @@ function renderInspectorDrawer() {
       <span class="mono ${d.netR >= 0 ? "pos" : "neg"}" style="text-align:right">${d.netR >= 0 ? "+" : ""}${d.netR.toFixed(1)}R</span>
     </div>`).join("");
 
-  return `
-    <div class="inspector-backdrop open" id="inspector-backdrop"></div>
-    <aside class="inspector-drawer open" id="inspector-drawer" aria-label="Chi tiết Bot">
-      <div class="drawer-handle"></div>
-      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:14px">
-        <div>
-          <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap">
-            <span class="mono" style="font-weight:800;font-size:16px;color:var(--accent)">M:${magic}</span>
-            <strong style="font-size:16px">${esc(bot?.botId || "")}</strong>
-          </div>
-          <div class="muted" style="font-size:12px;margin-top:3px">${esc(bot?.symbol || "")} ${esc(bot?.tf || "")} • ${esc(bot?.setup || "")} • Exit: ${esc(bot?.exit || "")}</div>
-        </div>
-        <button class="icon-btn" id="btn-close-inspector" aria-label="Đóng chi tiết bot">${icon("close")}</button>
-      </div>
-
-      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px">
-        ${verdictBadge(bot?.verdict || "PASS")}
-        ${holdBadge(bot?.holdClass || "SWING_WEEKEND")}
-        <span class="tag tag-muted mono">Giữ TB ${bot?.medHoldH ?? 0}h • Qua tuần ${bot?.pctWeekend ?? 0}%</span>
-        <span class="tag tag-gold mono">Risk gốc ${bot?.defaultRisk ?? 0.25}%</span>
-      </div>
-
-      ${bot?.flags?.length ? `<div class="glass-subtle" style="padding:9px 12px;margin-bottom:14px;border-color:var(--warn);font-size:12px;color:var(--warn)">Cảnh báo Red-Team: ${esc(bot.flags.join(" | "))}</div>` : ""}
-
-      <div class="kpi-strip" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:14px">
-        <div class="kpi-tile"><span class="kpi-label">Net Return (Risk gốc)</span><span class="kpi-val mono ${bStats.netReturnPct >= 0 ? "pos" : "neg"}">${fmtPct(bStats.netReturnPct, 1)}</span><span class="kpi-meta mono">TB ${fmtPct(bStats.avgMonthlyPct, 2)}/th</span></div>
-        <div class="kpi-tile"><span class="kpi-label">Avg RR / Winrate</span><span class="kpi-val mono" style="color:var(--accent)">${bStats.avgRr.toFixed(2)}x</span><span class="kpi-meta mono">WR ${bStats.winratePct.toFixed(1)}% • ${bStats.totalTrades} lệnh</span></div>
-        <div class="kpi-tile"><span class="kpi-label">IS / OOS PF</span><span class="kpi-val mono">${bStats.pfIs.toFixed(2)} / ${bStats.pfOos.toFixed(2)}</span><span class="kpi-meta mono">Stress 1.5x: ${bot?.stress15Pf?.toFixed(2) || "—"}</span></div>
-        <div class="kpi-tile"><span class="kpi-label">MaxDD / Calmar</span><span class="kpi-val mono neg">-${bStats.maxDdPct.toFixed(2)}%</span><span class="kpi-meta mono">Calmar ${bStats.calmar.toFixed(1)}</span></div>
-      </div>
-
-      <div class="glass-subtle" style="padding:12px;margin-bottom:14px">
-        <div class="muted" style="font-size:11px;font-weight:700;margin-bottom:6px">ĐƯỜNG CONG VỐN RIÊNG 12 THÁNG</div>
-        ${renderMiniSparkline(bStats.equityCurve, 440, 62, `insp_${magic}`)}
-      </div>
-
-      <div style="margin-bottom:14px">
-        <div class="muted" style="font-size:11px;font-weight:700;margin-bottom:8px">LÃI TỪNG THÁNG (${bStats.greenMonths}/${bStats.totalMonths} XANH)</div>
-        <div class="heatmap-grid" style="grid-template-columns:repeat(4,minmax(0,1fr))">${mCells}</div>
-      </div>
-
-      <div style="margin-bottom:14px">
-        <div class="muted" style="font-size:11px;font-weight:700;margin-bottom:8px">PHÂN BỔ THEO THỨ (R-MULTIPLE)</div>
-        <div class="bar-list">${wdHtml}</div>
-      </div>
-
+  drawer.innerHTML = `
+    <div class="drawer-handle"></div>
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:14px">
       <div>
-        <div class="muted" style="font-size:11px;font-weight:700;margin-bottom:6px">12 LỆNH GẦN NHẤT</div>
-        ${recentTrades || '<p class="muted">Không có lệnh.</p>'}
+        <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap">
+          <span class="mono" style="font-weight:800;font-size:16px;color:var(--accent)">M:${state.inspectedMagic}</span>
+          <strong style="font-size:16px">${esc(bot?.botId || "")}</strong>
+        </div>
+        <div class="muted" style="font-size:12px;margin-top:3px">${esc(bot?.symbol || "")} ${esc(bot?.tf || "")} • ${esc(bot?.setup || "")} • Exit: ${esc(bot?.exit || "")}</div>
       </div>
-    </aside>
+      <button class="icon-btn" id="btn-close-inspector" aria-label="Đóng chi tiết bot">${icon("close")}</button>
+    </div>
+
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px">
+      ${verdictBadge(bot?.verdict || "PASS")}
+      ${holdBadge(bot?.holdClass || "SWING_WEEKEND")}
+      <span class="tag tag-muted mono">Giữ TB ${bot?.medHoldH ?? 0}h • Qua tuần ${bot?.pctWeekend ?? 0}%</span>
+      <span class="tag tag-amber mono">Risk gốc ${bot?.defaultRisk ?? 0.25}%</span>
+    </div>
+
+    ${bot?.flags?.length ? `<div class="subtle-box" style="padding:9px 12px;margin-bottom:14px;border-color:var(--amber-border);background:var(--amber-soft);font-size:12px;color:var(--amber-strong)">Cảnh báo Red-Team: ${esc(bot.flags.join(" | "))}</div>` : ""}
+
+    <div class="kpi-strip" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:14px">
+      <div class="kpi-tile"><span class="kpi-label">Net Return (Risk gốc)</span><span class="kpi-val mono ${bStats.netReturnPct >= 0 ? "pos" : "neg"}">${fmtPct(bStats.netReturnPct, 1)}</span><span class="kpi-meta mono">TB ${fmtPct(bStats.avgMonthlyPct, 2)}/th</span></div>
+      <div class="kpi-tile"><span class="kpi-label">Avg RR / Winrate</span><span class="kpi-val mono amber">${bStats.avgRr.toFixed(2)}x</span><span class="kpi-meta mono">WR ${bStats.winratePct.toFixed(1)}% • ${bStats.totalTrades} lệnh</span></div>
+      <div class="kpi-tile"><span class="kpi-label">IS / OOS PF</span><span class="kpi-val mono">${bStats.pfIs.toFixed(2)} / ${bStats.pfOos.toFixed(2)}</span><span class="kpi-meta mono">Stress 1.5x: ${bot?.stress15Pf?.toFixed(2) || "—"}</span></div>
+      <div class="kpi-tile"><span class="kpi-label">MaxDD / Calmar</span><span class="kpi-val mono neg">-${bStats.maxDdPct.toFixed(2)}%</span><span class="kpi-meta mono">Calmar ${bStats.calmar.toFixed(1)}</span></div>
+    </div>
+
+    <div class="subtle-box" style="padding:12px;margin-bottom:14px">
+      <div class="muted" style="font-size:11px;font-weight:700;margin-bottom:6px">ĐƯỜNG CONG VỐN RIÊNG 12 THÁNG</div>
+      ${renderMiniSparkline(bStats.equityCurve, 440, 62, `insp_${state.inspectedMagic}`)}
+    </div>
+
+    <div style="margin-bottom:14px">
+      <div class="muted" style="font-size:11px;font-weight:700;margin-bottom:8px">LÃI TỪNG THÁNG (${bStats.greenMonths}/${bStats.totalMonths} XANH)</div>
+      <div class="heatmap-grid" style="grid-template-columns:repeat(4,minmax(0,1fr))">${mCells}</div>
+    </div>
+
+    <div style="margin-bottom:14px">
+      <div class="muted" style="font-size:11px;font-weight:700;margin-bottom:8px">PHÂN BỔ THEO THỨ (R-MULTIPLE)</div>
+      <div class="bar-list">${wdHtml}</div>
+    </div>
+
+    <div>
+      <div class="muted" style="font-size:11px;font-weight:700;margin-bottom:6px">12 LỆNH GẦN NHẤT</div>
+      ${recentTrades || '<p class="muted">Không có lệnh.</p>'}
+    </div>
   `;
+  drawer.scrollTop = 0;
+  drawer.setAttribute("aria-hidden", "false");
+  drawer.classList.add("open");
+  backdrop.classList.add("open");
+  document.getElementById("btn-close-inspector")?.addEventListener("click", closeInspector);
 }
 
-// ─── Full Render Cycle ───
-function render() {
-  if (!state.ready) return;
-  const app = document.getElementById("app");
-  const { drawerHtml, topbarHtml, desktopSidebarClass } = renderChrome();
-
-  let bodyHtml = "";
-  let detailStats = null;
-
-  if (state.tab === "overview") {
-    if (state.overviewView === "DETAIL" && state.activeComboId) {
-      detailStats = getActiveSelectionAnalytics();
-      bodyHtml = renderOverviewDetail(detailStats);
-    } else {
-      bodyHtml = renderOverviewLeaderboard();
-    }
-  } else if (state.tab === "combo") {
-    detailStats = getActiveSelectionAnalytics();
-    bodyHtml = renderComboLabTab(detailStats);
-  } else if (state.tab === "bots") {
-    bodyHtml = renderBotsLeaderboardTab();
-  } else if (state.tab === "ledger") {
-    detailStats = getActiveSelectionAnalytics();
-    bodyHtml = renderLedgerTab(detailStats);
-  } else if (state.tab === "live") {
-    bodyHtml = renderLiveTab();
+function closeInspector() {
+  state.inspectedMagic = null;
+  const drawer = document.getElementById("inspector-drawer");
+  const backdrop = document.getElementById("inspector-backdrop");
+  if (drawer) {
+    drawer.classList.remove("open");
+    drawer.setAttribute("aria-hidden", "true");
   }
+  if (backdrop) backdrop.classList.remove("open");
+}
+
+// ─── Mount Persistent Chrome Once, Patch View Content Fast ───
+function mountShell() {
+  const app = document.getElementById("app");
+  app.innerHTML = `
+    <div id="chrome-hdr-slot"></div>
+    <main class="main-wrap" id="main-view-slot"></main>
+    <div id="chrome-menu-slot"></div>
+    <div class="inspector-backdrop" id="inspector-backdrop"></div>
+    <aside class="inspector-drawer" id="inspector-drawer" aria-hidden="true" aria-label="Chi tiết Bot"></aside>
+  `;
+  document.getElementById("inspector-backdrop")?.addEventListener("click", closeInspector);
+}
+
+function renderChromeSlots() {
+  const hdrSlot = document.getElementById("chrome-hdr-slot");
+  const menuSlot = document.getElementById("chrome-menu-slot");
+  if (hdrSlot) hdrSlot.innerHTML = renderHeaderHtml();
+  if (menuSlot) menuSlot.innerHTML = renderMenuDrawerHtml();
+  bindChromeEvents();
+}
+
+function mountEquityChart(stats) {
+  if (equityChart) {
+    equityChart.destroy();
+    equityChart = null;
+  }
+  const canvas = document.getElementById("equity-canvas");
+  const tt = document.getElementById("equity-tooltip");
+  if (canvas && tt && stats) {
+    equityChart = new EquityDrawdownChart(canvas, tt);
+    equityChart.setData(stats.equityCurve, state.mode === "SANDBOX" ? state.bundle?.oosSplitTs || 0 : 0);
+  }
+}
+
+function renderView() {
+  if (!state.ready) return;
+  renderChromeSlots();
+  const mainSlot = document.getElementById("main-view-slot");
+  if (!mainSlot) return;
 
   if (equityChart) {
     equityChart.destroy();
     equityChart = null;
   }
 
-  app.innerHTML = `
-    <div class="app-layout ${desktopSidebarClass}">
-      ${drawerHtml}
-      <div class="main-stage">
-        ${topbarHtml}
-        <main>${bodyHtml}</main>
-      </div>
-    </div>
-    ${renderInspectorDrawer()}
-  `;
-
-  if (state.tab === "overview" && state.overviewView === "DETAIL" && detailStats) {
-    const canvas = document.getElementById("equity-canvas");
-    const tt = document.getElementById("equity-tooltip");
-    if (canvas && tt) {
-      equityChart = new EquityDrawdownChart(canvas, tt);
-      equityChart.setData(detailStats.equityCurve, state.mode === "SANDBOX" ? state.bundle?.oosSplitTs || 0 : 0);
+  let detailStats = null;
+  if (state.tab === "overview") {
+    if (state.overviewView === "DETAIL" && state.activeComboId) {
+      detailStats = getActiveSelectionAnalytics();
+      mainSlot.innerHTML = renderOverviewDetail(detailStats);
+    } else {
+      mainSlot.innerHTML = renderOverviewLeaderboard();
     }
+  } else if (state.tab === "combo") {
+    detailStats = getActiveSelectionAnalytics();
+    mainSlot.innerHTML = renderComboLabTab(detailStats);
+  } else if (state.tab === "bots") {
+    mainSlot.innerHTML = renderBotsLeaderboardTab();
+  } else if (state.tab === "ledger") {
+    detailStats = getActiveSelectionAnalytics();
+    mainSlot.innerHTML = renderLedgerTab(detailStats);
+  } else if (state.tab === "live") {
+    mainSlot.innerHTML = renderLiveTab();
   }
 
-  bindEvents();
+  if (state.tab === "overview" && state.overviewView === "DETAIL" && detailStats) {
+    mountEquityChart(detailStats);
+  }
+
+  bindViewEvents();
+  observeReveals(mainSlot);
+  if (state.tab === "overview" && state.overviewView === "LIST") {
+    requestAnimationFrame(() => positionSlidingInk(true));
+  }
+  updateScrollProgress();
+}
+
+// ─── Targeted rAF Update When Dragging Risk % Simulator Slider ───
+function scheduleRiskRefresh() {
+  if (riskRafId) return;
+  riskRafId = requestAnimationFrame(() => {
+    riskRafId = 0;
+    const stats = getActiveSelectionAnalytics();
+    if (state.tab === "overview" && state.overviewView === "DETAIL") {
+      const slot = document.getElementById("detail-dynamic-body");
+      if (slot) {
+        slot.innerHTML = renderOverviewDetailContent(stats);
+        mountEquityChart(stats);
+        bindInspectorTriggers(slot);
+      }
+    } else if (state.tab === "combo") {
+      const slot = document.getElementById("lab-summary-slot");
+      if (slot) slot.innerHTML = renderComboLabSummaryHtml(stats);
+    } else if (state.tab === "ledger") {
+      renderView();
+    }
+  });
 }
 
 async function syncLiveData(silent = false) {
   const { workerUrl, apiKey } = state.settings;
   if (!workerUrl) {
     state.liveStatus = { connected: false, msg: "Chưa nhập Worker URL", latencyMs: 0, lastSync: "" };
-    if (!silent) showToast("Nhập Cloudflare Worker URL ở tab Kết Nối Live MT5.");
+    if (!silent) showToast("Nhập Cloudflare Worker URL ở mục Kết Nối Live MT5.");
     return false;
   }
   try {
@@ -1625,110 +1852,71 @@ async function syncLiveData(silent = false) {
       lastSync: new Date().toISOString().slice(11, 19) + " UTC",
     };
     if (!silent) showToast(`Đã đồng bộ Live MT5 (${res.latencyMs}ms)`);
-    render();
+    renderView();
     return true;
   } catch (err) {
     state.liveStatus = { connected: false, msg: `Lỗi: ${err.message}`, latencyMs: 0, lastSync: "" };
     if (!silent) showToast(`Không kết nối được Worker: ${err.message}`);
-    render();
+    renderView();
     return false;
   }
 }
 
-function toggleMenu() {
-  if (isDesktopViewport()) {
-    state.desktopSidebarOpen = !state.desktopSidebarOpen;
-    saveSettings({ sidebarOpenDesktop: state.desktopSidebarOpen });
+async function switchDataMode(m) {
+  state.mode = m;
+  cache.comboKey = "";
+  cache.botKey = "";
+  saveSettings({ mode: m });
+  if (m === "LIVE") {
+    state.riskMode = "LIVE_ACTUAL";
+    if (!state.settings.workerUrl) state.tab = "live";
+    else await syncLiveData(false);
   } else {
-    state.navDrawerOpen = !state.navDrawerOpen;
+    state.riskMode = "GLOBAL";
   }
-  render();
+  setMenuOpen(false);
+  renderView();
 }
 
-function closeMenu() {
-  if (isDesktopViewport()) {
-    state.desktopSidebarOpen = false;
-    saveSettings({ sidebarOpenDesktop: false });
-  } else {
-    state.navDrawerOpen = false;
-  }
-  render();
-}
+function bindChromeEvents() {
+  document.getElementById("btn-menu")?.addEventListener("click", () => setMenuOpen(!state.menuOpen));
+  document.getElementById("btn-close-menu")?.addEventListener("click", () => setMenuOpen(false));
+  document.getElementById("mdraw-backdrop")?.addEventListener("click", () => setMenuOpen(false));
 
-function bindEvents() {
-  // Hamburger Menu Toggle & Close
-  document.getElementById("btn-menu")?.addEventListener("click", toggleMenu);
-  document.getElementById("btn-close-drawer")?.addEventListener("click", closeMenu);
-  document.getElementById("nav-backdrop")?.addEventListener("click", () => {
-    state.navDrawerOpen = false;
-    render();
-  });
-
-  // Brand logo click -> Overview Leaderboard
   document.getElementById("brand-home")?.addEventListener("click", () => {
     state.tab = "overview";
     state.overviewView = "LIST";
-    render();
+    setMenuOpen(false);
+    renderView();
     window.scrollTo({ top: 0, behavior: "smooth" });
   });
 
-  // Drawer navigation items
   document.querySelectorAll("[data-nav]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const target = btn.dataset.nav;
       state.tab = target;
       if (target === "overview") state.overviewView = "LIST";
-      if (!isDesktopViewport()) state.navDrawerOpen = false;
-      render();
+      setMenuOpen(false);
+      renderView();
       window.scrollTo({ top: 0, behavior: "instant" });
     });
   });
 
-  // Data mode switch (12M | Live)
   document.querySelectorAll("[data-mode]").forEach((btn) => {
-    btn.addEventListener("click", async () => {
-      const m = btn.dataset.mode;
-      state.mode = m;
-      cache.comboKey = "";
-      cache.botKey = "";
-      saveSettings({ mode: m });
-      if (m === "LIVE") {
-        state.riskMode = "LIVE_ACTUAL";
-        if (!state.settings.workerUrl) state.tab = "live";
-        else await syncLiveData(false);
-      } else {
-        state.riskMode = "GLOBAL";
-      }
-      render();
-    });
+    btn.addEventListener("click", () => switchDataMode(btn.dataset.mode));
   });
 
-  // Theme toggles (Topbar + Drawer footer)
-  const flipTheme = () => {
-    applyTheme(state.theme === "dark" ? "light" : "dark");
-    render();
-  };
+  document.getElementById("btn-drawer-mode")?.addEventListener("click", () => {
+    switchDataMode(state.mode === "LIVE" ? "SANDBOX" : "LIVE");
+  });
+
+  const flipTheme = () => applyTheme(state.theme === "dark" ? "light" : "dark");
   document.getElementById("btn-theme")?.addEventListener("click", flipTheme);
   document.getElementById("btn-drawer-theme")?.addEventListener("click", flipTheme);
+}
 
-  // Overview Leaderboard Sort & Filter
-  document.querySelectorAll("[data-combo-filter]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      state.comboFilter = btn.dataset.comboFilter;
-      render();
-    });
-  });
-  document.getElementById("sel-combo-sort")?.addEventListener("change", (e) => {
-    state.comboSort = e.target.value;
-    render();
-  });
-  document.getElementById("sel-combo-time")?.addEventListener("change", (e) => {
-    state.comboTimeRange = e.target.value;
-    render();
-  });
-
-  // Open Combo Detail (Click any Combo Card or #1 Hero CTA)
-  document.querySelectorAll("[data-open-combo]").forEach((el) => {
+function bindComboOpenHandlers(root) {
+  root.querySelectorAll("[data-open-combo]").forEach((el) => {
     el.addEventListener("click", () => openComboDetail(el.dataset.openCombo));
     el.addEventListener("keydown", (e) => {
       if (e.key === "Enter" || e.key === " ") {
@@ -1737,68 +1925,103 @@ function bindEvents() {
       }
     });
   });
+}
+
+function bindInspectorTriggers(root) {
+  root.querySelectorAll("[data-inspect-magic]").forEach((el) => {
+    el.addEventListener("click", () => openInspector(el.dataset.inspectMagic));
+  });
+}
+
+function bindViewEvents() {
+  const mainSlot = document.getElementById("main-view-slot");
+  if (!mainSlot) return;
+
+  // Overview Leaderboard Sliding Ink Tabs + Sort/Time (targeted partial refresh -> silky 60FPS!)
+  mainSlot.querySelectorAll("[data-combo-filter]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.comboFilter = btn.dataset.comboFilter;
+      mainSlot.querySelectorAll("[data-combo-filter]").forEach((b) => {
+        const isAct = b.dataset.comboFilter === state.comboFilter;
+        b.classList.toggle("active", isAct);
+        b.setAttribute("aria-selected", String(isAct));
+      });
+      positionSlidingInk(false);
+      refreshOverviewListRegion();
+    });
+  });
+
+  document.getElementById("sel-combo-sort")?.addEventListener("change", (e) => {
+    state.comboSort = e.target.value;
+    refreshOverviewListRegion();
+  });
+
+  document.getElementById("sel-combo-time")?.addEventListener("change", (e) => {
+    state.comboTimeRange = e.target.value;
+    refreshOverviewListRegion();
+  });
+
+  bindComboOpenHandlers(mainSlot);
+  bindInspectorTriggers(mainSlot);
 
   // Back to Combo Leaderboard
   document.getElementById("btn-back-combos")?.addEventListener("click", closeComboDetail);
 
-  // 47-Bot Leaderboard Sort & Filter
+  // 47-Bot Leaderboard Sort/Filter/Search (targeted partial refresh!)
   document.getElementById("sel-bot-sort")?.addEventListener("change", (e) => {
     state.botSort = e.target.value;
-    render();
+    refreshBotsGridRegion();
   });
-  document.querySelectorAll("[data-bot-filter]").forEach((el) => {
+  mainSlot.querySelectorAll("[data-bot-filter]").forEach((el) => {
     el.addEventListener("change", () => {
       state.botFilters[el.dataset.botFilter] = el.value;
-      render();
+      refreshBotsGridRegion();
     });
   });
-  const botSearch = document.getElementById("bot-search-input");
-  if (botSearch) {
-    botSearch.addEventListener("input", () => {
-      state.botFilters.search = botSearch.value;
-      const pos = botSearch.selectionStart;
-      render();
-      const el = document.getElementById("bot-search-input");
-      if (el) { el.focus(); el.setSelectionRange(pos, pos); }
-    });
-  }
+  document.getElementById("bot-search-input")?.addEventListener("input", (e) => {
+    state.botFilters.search = e.target.value;
+    refreshBotsGridRegion();
+  });
 
   // Detail / Lab / Ledger Filters
-  document.querySelectorAll("[data-filter]").forEach((el) => {
+  mainSlot.querySelectorAll("[data-filter]").forEach((el) => {
     el.addEventListener("change", () => {
       state.filters[el.dataset.filter] = el.value;
       state.ledgerPage = 1;
-      render();
+      renderView();
     });
   });
 
-  document.querySelectorAll("[data-time]").forEach((btn) => {
+  mainSlot.querySelectorAll("[data-time]").forEach((btn) => {
     btn.addEventListener("click", () => {
       state.filters.timeRange = btn.dataset.time;
       state.ledgerPage = 1;
-      render();
+      renderView();
     });
   });
 
-  // Risk Simulator Slider
+  // rAF-Throttled Risk Simulator Slider (Live Smooth Recalculation!)
   const slider = document.getElementById("risk-slider");
   if (slider) {
     slider.addEventListener("input", () => {
       const v = Number(slider.value);
+      state.globalRiskPct = v;
+      state.riskMode = "GLOBAL";
       const readout = document.getElementById("risk-readout");
       if (readout) readout.textContent = `${v.toFixed(2)}%`;
+      scheduleRiskRefresh();
     });
     slider.addEventListener("change", () => {
       state.globalRiskPct = Number(slider.value);
       state.riskMode = "GLOBAL";
-      render();
+      scheduleRiskRefresh();
     });
   }
 
-  document.querySelectorAll("[data-riskmode]").forEach((btn) => {
+  mainSlot.querySelectorAll("[data-riskmode]").forEach((btn) => {
     btn.addEventListener("click", () => {
       state.riskMode = btn.dataset.riskmode;
-      render();
+      renderView();
     });
   });
 
@@ -1806,42 +2029,42 @@ function bindEvents() {
     state.compounding = !state.compounding;
     cache.comboKey = "";
     cache.botKey = "";
-    render();
+    renderView();
   });
 
   // Combo Lab Quick Load & Checkboxes
-  document.querySelectorAll("[data-lab-preset]").forEach((btn) => {
+  mainSlot.querySelectorAll("[data-lab-preset]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const p = getPresetById(btn.dataset.labPreset);
       if (!p) return;
       state.selectedMagics = new Set(p.magics);
       state.globalRiskPct = Number(p.defaultRisk || 0.15);
       state.riskMode = state.mode === "LIVE" ? "LIVE_ACTUAL" : "GLOBAL";
-      showToast(`Đã nạp ${p.magics.length} bot từ ${p.name} vào phòng thử nghiệm`);
-      render();
+      showToast(`Đã nạp ${p.magics.length} bot từ ${p.name}`);
+      renderView();
     });
   });
 
-  document.querySelectorAll("[data-toggle-magic]").forEach((cb) => {
+  mainSlot.querySelectorAll("[data-toggle-magic]").forEach((cb) => {
     cb.addEventListener("change", () => {
       const m = Number(cb.dataset.toggleMagic);
       if (cb.checked) state.selectedMagics.add(m);
       else state.selectedMagics.delete(m);
-      render();
+      cb.closest(".check-row")?.classList.toggle("checked", cb.checked);
+      scheduleRiskRefresh();
     });
   });
 
-  document.querySelectorAll("[data-bot-risk]").forEach((inp) => {
+  mainSlot.querySelectorAll("[data-bot-risk]").forEach((inp) => {
     inp.addEventListener("change", () => {
       const m = Number(inp.dataset.botRisk);
-      const val = Math.max(0.02, Math.min(2.0, Number(inp.value) || 0.15));
-      state.perBotRisk[m] = val;
+      state.perBotRisk[m] = Math.max(0.02, Math.min(2.0, Number(inp.value) || 0.15));
       state.riskMode = "CUSTOM";
-      render();
+      scheduleRiskRefresh();
     });
   });
 
-  document.querySelectorAll("[data-bulk]").forEach((btn) => {
+  mainSlot.querySelectorAll("[data-bulk]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const mode = btn.dataset.bulk;
       const bots = state.bundle?.bots || [];
@@ -1849,66 +2072,49 @@ function bindEvents() {
       else if (mode === "ALL_CLEAN") state.selectedMagics = new Set(bots.filter((b) => b.verdict !== "FAIL_BLACKLIST").map((b) => b.magic));
       else if (mode === "CLEAN_PROP") state.selectedMagics = new Set(bots.filter((b) => b.verdict !== "FAIL_BLACKLIST" && b.tier === "PROP").map((b) => b.magic));
       else if (mode === "INTRADAY") state.selectedMagics = new Set(bots.filter((b) => b.holdClass === "INTRADAY").map((b) => b.magic));
-      render();
+      renderView();
     });
   });
 
-  // Bot Inspector triggers
-  document.querySelectorAll("[data-inspect-magic]").forEach((el) => {
-    el.addEventListener("click", () => {
-      state.inspectedMagic = Number(el.dataset.inspectMagic);
-      render();
-    });
-  });
-
-  document.getElementById("btn-close-inspector")?.addEventListener("click", () => {
-    state.inspectedMagic = null;
-    render();
-  });
-  document.getElementById("inspector-backdrop")?.addEventListener("click", () => {
-    state.inspectedMagic = null;
-    render();
-  });
-
-  // Ledger search / sort / pagination
+  // Ledger Search / Sort / Pagination
   const ledgerSearch = document.getElementById("ledger-search-input");
   if (ledgerSearch) {
     ledgerSearch.addEventListener("input", () => {
       state.ledgerQuery = ledgerSearch.value;
       state.ledgerPage = 1;
       const pos = ledgerSearch.selectionStart;
-      render();
+      renderView();
       const el = document.getElementById("ledger-search-input");
       if (el) { el.focus(); el.setSelectionRange(pos, pos); }
     });
   }
 
-  document.querySelectorAll("[data-sort]").forEach((th) => {
+  mainSlot.querySelectorAll("[data-sort]").forEach((th) => {
     th.addEventListener("click", () => {
       const k = th.dataset.sort;
       if (state.ledgerSortKey === k) state.ledgerSortAsc = !state.ledgerSortAsc;
       else { state.ledgerSortKey = k; state.ledgerSortAsc = false; }
-      render();
+      renderView();
     });
   });
 
   document.getElementById("btn-prev-page")?.addEventListener("click", () => {
     state.ledgerPage = Math.max(1, state.ledgerPage - 1);
-    render();
+    renderView();
   });
   document.getElementById("btn-next-page")?.addEventListener("click", () => {
     state.ledgerPage++;
-    render();
+    renderView();
   });
 
-  // Live MT5 Settings actions
+  // Live MT5 Settings
   document.getElementById("btn-save-worker")?.addEventListener("click", async () => {
     const workerUrl = document.getElementById("inp-worker-url")?.value.trim() || "";
     const apiKey = document.getElementById("inp-api-key")?.value.trim() || "";
     state.settings = saveSettings({ workerUrl, apiKey });
     if (!workerUrl) {
       showToast("Đã xóa URL Worker.");
-      render();
+      renderView();
       return;
     }
     try {
@@ -1922,52 +2128,24 @@ function bindEvents() {
     } catch (err) {
       state.liveStatus = { connected: false, msg: `Lỗi: ${err.message}`, latencyMs: 0, lastSync: "" };
       showToast(`Kiểm tra kết nối thất bại: ${err.message}`);
-      render();
+      renderView();
     }
   });
 
   document.getElementById("btn-sync-live")?.addEventListener("click", () => syncLiveData(false));
-  document.getElementById("btn-back-sandbox")?.addEventListener("click", () => {
-    state.mode = "SANDBOX";
-    state.riskMode = "GLOBAL";
-    state.tab = "overview";
-    state.overviewView = "LIST";
-    cache.comboKey = "";
-    cache.botKey = "";
-    saveSettings({ mode: "SANDBOX" });
-    render();
-  });
+  document.getElementById("btn-back-sandbox")?.addEventListener("click", () => switchDataMode("SANDBOX"));
 }
 
-// Strict Escape Priority: Bot Inspector -> Nav Drawer -> Combo Detail Back
+// Strict Escape Layering: Bot Inspector -> Menu Drawer -> Combo Detail Back
 window.addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;
-  if (state.inspectedMagic !== null) {
-    state.inspectedMagic = null;
-    render();
-  } else if (!isDesktopViewport() && state.navDrawerOpen) {
-    state.navDrawerOpen = false;
-    render();
-  } else if (state.tab === "overview" && state.overviewView === "DETAIL") {
-    closeComboDetail();
-  }
-});
-
-// Keep sidebar / drawer visibility synced across viewport breakpoint resize
-let lastWasDesktop = isDesktopViewport();
-window.addEventListener("resize", () => {
-  const nowDesktop = isDesktopViewport();
-  if (nowDesktop !== lastWasDesktop) {
-    lastWasDesktop = nowDesktop;
-    if (!nowDesktop) state.navDrawerOpen = false;
-    render();
-  }
+  if (state.inspectedMagic !== null) closeInspector();
+  else if (state.menuOpen) setMenuOpen(false);
+  else if (state.tab === "overview" && state.overviewView === "DETAIL") closeComboDetail();
 });
 
 async function bootstrap() {
-  applyTheme(state.settings.theme || "dark");
-  state.desktopSidebarOpen = state.settings.sidebarOpenDesktop !== false;
-
+  applyTheme(state.settings.theme || "light");
   const resp = await fetch("./data/seed_12m_bundle.json");
   if (!resp.ok) throw new Error(`HTTP ${resp.status} khi nạp seed 12M`);
   const bundle = await resp.json();
@@ -1976,15 +2154,15 @@ async function bootstrap() {
   state.botMap = botMap;
   state.sandboxTrades = trades;
 
-  // Initialize Combo Lab & Ledger default selection to Flagship C9-B
   const flagship = bundle.presets[0];
   if (flagship) {
     state.selectedMagics = new Set(flagship.magics);
     state.globalRiskPct = Number(flagship.defaultRisk || 0.12);
   }
 
+  mountShell();
   state.ready = true;
-  render();
+  renderView();
 
   clearInterval(liveTimer);
   liveTimer = setInterval(() => {
