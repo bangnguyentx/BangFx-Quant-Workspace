@@ -1,12 +1,12 @@
 /**
- * Live MT5 Cloudflare Worker API Client + Local Settings Store
+ * Live MT5 Cloudflare Worker API Client + Local Settings Store (v2.0)
+ * Custom combo saving removed per v2 spec: Combo Leaderboard ranks official audited presets only.
  */
-const STORAGE_KEY = "bangfx_telemetry_settings_v1";
-const CUSTOM_COMBOS_KEY = "bangfx_custom_combos_v1";
+const STORAGE_KEY = "bangfx_telemetry_settings_v2";
 
 export function loadSettings() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem("bangfx_telemetry_settings_v1");
     if (raw) return JSON.parse(raw);
   } catch { /* ignore */ }
   return {
@@ -14,6 +14,7 @@ export function loadSettings() {
     apiKey: "",
     theme: "dark",
     mode: "SANDBOX", // SANDBOX | LIVE
+    sidebarOpenDesktop: true,
   };
 }
 
@@ -23,31 +24,6 @@ export function saveSettings(partial) {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
   } catch { /* ignore */ }
   return merged;
-}
-
-export function loadSavedCombos() {
-  try {
-    const raw = localStorage.getItem(CUSTOM_COMBOS_KEY);
-    if (raw) return JSON.parse(raw);
-  } catch { /* ignore */ }
-  return [];
-}
-
-export function saveCustomCombo(combo) {
-  const list = loadSavedCombos().filter((c) => c.id !== combo.id);
-  list.unshift(combo);
-  try {
-    localStorage.setItem(CUSTOM_COMBOS_KEY, JSON.stringify(list.slice(0, 12)));
-  } catch { /* ignore */ }
-  return list;
-}
-
-export function deleteCustomCombo(id) {
-  const list = loadSavedCombos().filter((c) => c.id !== id);
-  try {
-    localStorage.setItem(CUSTOM_COMBOS_KEY, JSON.stringify(list));
-  } catch { /* ignore */ }
-  return list;
 }
 
 async function apiFetch(baseUrl, path, apiKey) {

@@ -1,6 +1,7 @@
 /**
- * High-DPI Interactive Equity Curve & Underwater Drawdown Chart Engine
- * Renders crisp 60fps financial visualizations with mouse & touch crosshair scrubbing.
+ * High-DPI Interactive Equity Curve & Underwater Drawdown Chart Engine (v2.0)
+ * Renders crisp 60fps financial visualizations with mouse & touch crosshair scrubbing
+ * plus downsampled translucent-fill SVG Sparklines for Combo & Bot Leaderboards.
  */
 
 export class EquityDrawdownChart {
@@ -40,30 +41,30 @@ export class EquityDrawdownChart {
     const isLight = document.documentElement.getAttribute("data-theme") === "light";
     return isLight
       ? {
-          text: "#475569",
-          grid: "rgba(15, 23, 42, 0.08)",
-          lineEq: "#0d8a62",
-          fillEqTop: "rgba(13, 138, 98, 0.22)",
-          fillEqBot: "rgba(13, 138, 98, 0.0)",
-          lineDd: "#c83737",
-          fillDdTop: "rgba(200, 55, 55, 0.22)",
-          fillDdBot: "rgba(200, 55, 55, 0.02)",
-          accent: "#a87a24",
-          crosshair: "rgba(15, 23, 42, 0.28)",
+          text: "#3b4c68",
+          grid: "rgba(15, 28, 52, 0.09)",
+          lineEq: "#098562",
+          fillEqTop: "rgba(9, 133, 98, 0.24)",
+          fillEqBot: "rgba(9, 133, 98, 0.0)",
+          lineDd: "#c93838",
+          fillDdTop: "rgba(201, 56, 56, 0.24)",
+          fillDdBot: "rgba(201, 56, 56, 0.02)",
+          accent: "#a8771e",
+          crosshair: "rgba(15, 28, 52, 0.30)",
           dotRing: "#ffffff",
         }
       : {
-          text: "#8b95a5",
-          grid: "rgba(255, 255, 255, 0.065)",
-          lineEq: "#2dd4a0",
-          fillEqTop: "rgba(45, 212, 160, 0.24)",
-          fillEqBot: "rgba(45, 212, 160, 0.0)",
-          lineDd: "#f06464",
-          fillDdTop: "rgba(240, 100, 100, 0.28)",
-          fillDdBot: "rgba(240, 100, 100, 0.03)",
-          accent: "#d4a853",
-          crosshair: "rgba(255, 255, 255, 0.28)",
-          dotRing: "#0c0f14",
+          text: "#a6bad6",
+          grid: "rgba(190, 218, 255, 0.10)",
+          lineEq: "#34dfb0",
+          fillEqTop: "rgba(52, 223, 176, 0.28)",
+          fillEqBot: "rgba(52, 223, 176, 0.0)",
+          lineDd: "#f67474",
+          fillDdTop: "rgba(246, 116, 116, 0.30)",
+          fillDdBot: "rgba(246, 116, 116, 0.03)",
+          accent: "#e2b761",
+          crosshair: "rgba(225, 238, 255, 0.34)",
+          dotRing: "#101c30",
         };
   }
 
@@ -94,7 +95,7 @@ export class EquityDrawdownChart {
       this.hoverIdx = idx;
       this.render();
     }
-    this.showTooltip(idx, lay, rect);
+    this.showTooltip(idx, lay);
   }
 
   onPointerLeave() {
@@ -148,11 +149,10 @@ export class EquityDrawdownChart {
       ctx.fillStyle = pal.text;
       ctx.font = "500 13px 'Plus Jakarta Sans', sans-serif";
       ctx.textAlign = "center";
-      ctx.fillText("Chọn tối thiểu 1 bot hoặc nới bộ lọc để hiển thị đường cong vốn", w / 2, h / 2);
+      ctx.fillText("Chưa có đủ dữ liệu lệnh để vẽ đường cong vốn", w / 2, h / 2);
       return;
     }
 
-    // Ranges
     let minEq = Infinity, maxEq = -Infinity, minDd = 0;
     for (const p of pts) {
       if (p.retPct < minEq) minEq = p.retPct;
@@ -168,7 +168,6 @@ export class EquityDrawdownChart {
     const yEq = (v) => padT + ((maxEq - v) / Math.max(1e-6, maxEq - minEq)) * eqH;
     const yDd = (v) => ddTop + ((0 - v) / Math.max(1e-6, 0 - ddFloor)) * ddH;
 
-    // Grid lines — Equity
     ctx.font = "500 10.5px 'JetBrains Mono', monospace";
     ctx.strokeStyle = pal.grid;
     ctx.lineWidth = 1;
@@ -186,13 +185,12 @@ export class EquityDrawdownChart {
       ctx.fillText(`${val >= 0 ? "+" : ""}${val.toFixed(0)}%`, padL - 7, y + 3.5);
     }
 
-    // Grid lines — Drawdown (0%, -5%, floor)
     const ddTicks = [0, -5, Math.floor(ddFloor)];
     for (const t of ddTicks) {
       if (t < ddFloor - 0.1) continue;
       const y = Math.round(yDd(t)) + 0.5;
       ctx.save();
-      ctx.strokeStyle = t === -5 ? "rgba(229, 165, 75, 0.32)" : pal.grid;
+      ctx.strokeStyle = t === -5 ? "rgba(226, 183, 97, 0.42)" : pal.grid;
       if (t === -5) ctx.setLineDash([4, 4]);
       ctx.beginPath();
       ctx.moveTo(padL, y);
@@ -205,7 +203,6 @@ export class EquityDrawdownChart {
       ctx.fillText(`${t}%`, padL - 7, y + 3.5);
     }
 
-    // IS / OOS Vertical Boundary
     if (this.oosSplitTs > 0) {
       let splitIdx = -1;
       for (let i = 0; i < pts.length; i++) {
@@ -215,13 +212,13 @@ export class EquityDrawdownChart {
         const sx = Math.round(xOf(splitIdx)) + 0.5;
         ctx.save();
         ctx.strokeStyle = pal.accent;
-        ctx.globalAlpha = 0.55;
+        ctx.globalAlpha = 0.65;
         ctx.setLineDash([4, 4]);
         ctx.beginPath();
         ctx.moveTo(sx, padT);
         ctx.lineTo(sx, ddTop + ddH);
         ctx.stroke();
-        ctx.globalAlpha = 0.9;
+        ctx.globalAlpha = 0.95;
         ctx.fillStyle = pal.accent;
         ctx.font = "600 10px 'JetBrains Mono', monospace";
         ctx.textAlign = "left";
@@ -230,7 +227,6 @@ export class EquityDrawdownChart {
       }
     }
 
-    // Draw Equity Area + Curve
     const gradEq = ctx.createLinearGradient(0, padT, 0, padT + eqH);
     gradEq.addColorStop(0, pal.fillEqTop);
     gradEq.addColorStop(1, pal.fillEqBot);
@@ -248,11 +244,10 @@ export class EquityDrawdownChart {
       if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
     }
     ctx.strokeStyle = pal.lineEq;
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 2.1;
     ctx.lineJoin = "round";
     ctx.stroke();
 
-    // Draw Underwater Drawdown Area + Curve
     const gradDd = ctx.createLinearGradient(0, ddTop, 0, ddTop + ddH);
     gradDd.addColorStop(0, pal.fillDdBot);
     gradDd.addColorStop(1, pal.fillDdTop);
@@ -270,10 +265,9 @@ export class EquityDrawdownChart {
       if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
     }
     ctx.strokeStyle = pal.lineDd;
-    ctx.lineWidth = 1.5;
+    ctx.lineWidth = 1.6;
     ctx.stroke();
 
-    // X-axis date ticks
     ctx.fillStyle = pal.text;
     ctx.font = "500 10px 'JetBrains Mono', monospace";
     const xTicks = w < 500 ? 4 : 6;
@@ -284,7 +278,6 @@ export class EquityDrawdownChart {
       ctx.fillText(pts[idx].ymd.slice(2, 7), x, h - 7);
     }
 
-    // Hover crosshair & dots
     if (this.hoverIdx >= 0 && this.hoverIdx < pts.length) {
       const pt = pts[this.hoverIdx];
       const hx = xOf(this.hoverIdx);
@@ -314,26 +307,55 @@ export class EquityDrawdownChart {
   }
 }
 
-export function renderMiniSparkline(points, width = 180, height = 44) {
+/**
+ * Downsampled, ultra-lightweight SVG Equity Sparkline with subtle luminous area fill
+ * (Max ~42 SVG vertices per sparkline so 10-47 cards scroll at silky 60 FPS on mobile!).
+ */
+export function renderMiniSparkline(points, width = 200, height = 46, uid = "sp") {
   if (!points || points.length < 2) {
-    return `<svg viewBox="0 0 ${width} ${height}" class="spark-svg"><line x1="0" y1="${height / 2}" x2="${width}" y2="${height / 2}" stroke="currentColor" stroke-opacity="0.2" stroke-dasharray="3 3"/></svg>`;
+    return `<svg viewBox="0 0 ${width} ${height}" class="spark-svg" aria-hidden="true"><line x1="0" y1="${height / 2}" x2="${width}" y2="${height / 2}" stroke="currentColor" stroke-opacity="0.22" stroke-dasharray="3 3"/></svg>`;
   }
+
+  // Downsample to <= 44 points for featherweight DOM & 60 FPS mobile scrolling
+  const maxPts = 44;
+  let sampled = points;
+  if (points.length > maxPts) {
+    sampled = [];
+    const step = (points.length - 1) / (maxPts - 1);
+    for (let i = 0; i < maxPts; i++) {
+      sampled.push(points[Math.round(i * step)]);
+    }
+  }
+
   let minV = Infinity, maxV = -Infinity;
-  for (const p of points) {
+  for (const p of sampled) {
     if (p.retPct < minV) minV = p.retPct;
     if (p.retPct > maxV) maxV = p.retPct;
   }
   const span = Math.max(1e-6, maxV - minV);
-  const coords = points.map((p, i) => {
-    const x = (i / (points.length - 1)) * width;
-    const y = height - 4 - ((p.retPct - minV) / span) * (height - 8);
-    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  const padY = 4;
+  const coords = sampled.map((p, i) => {
+    const x = (i / (sampled.length - 1)) * width;
+    const y = height - padY - ((p.retPct - minV) / span) * (height - padY * 2);
+    return [x.toFixed(1), y.toFixed(1)];
   });
-  const isPos = points[points.length - 1].retPct >= 0;
+
+  const linePts = coords.map((c) => `${c[0]},${c[1]}`).join(" ");
+  const areaPath = `M 0,${height} L ${coords.map((c) => `${c[0]},${c[1]}`).join(" L ")} L ${width},${height} Z`;
+  const isPos = sampled[sampled.length - 1].retPct >= 0;
   const stroke = isPos ? "var(--pos)" : "var(--neg)";
+  const gradId = `sg_${uid}`;
+
   return `
-    <svg viewBox="0 0 ${width} ${height}" class="spark-svg" preserveAspectRatio="none">
-      <polyline fill="none" stroke="${stroke}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" points="${coords.join(" ")}" />
+    <svg viewBox="0 0 ${width} ${height}" class="spark-svg" preserveAspectRatio="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="${stroke}" stop-opacity="0.28"/>
+          <stop offset="100%" stop-color="${stroke}" stop-opacity="0.0"/>
+        </linearGradient>
+      </defs>
+      <path d="${areaPath}" fill="url(#${gradId})" />
+      <polyline fill="none" stroke="${stroke}" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" points="${linePts}" />
     </svg>
   `;
 }
