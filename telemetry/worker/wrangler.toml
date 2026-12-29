@@ -13,9 +13,9 @@ database_id = "23f9e6fa-54a4-403a-b505-3c6121e4fae8"
 [vars]
 # Set to your Cloudflare Pages URL in production (e.g. https://bangfx-dashboard.pages.dev)
 # Leave "*" only during initial testing.
-ALLOWED_ORIGIN = "*"
+ALLOWED_ORIGIN = "https://bangfx-quant-workspace.pages.dev"
 # Optional: set to "true" to require X-API-Key on GET read endpoints too (recommended for private live accounts).
-REQUIRE_READ_AUTH = "false"
+REQUIRE_READ_AUTH = "true"
 
 # Secrets (set via CLI — NEVER hardcode in wrangler.toml):
 #   wrangler secret put INGEST_API_KEY
