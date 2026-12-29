@@ -8,7 +8,7 @@ compatibility_date = "2026-01-15"
 [[d1_databases]]
 binding = "DB"
 database_name = "bangfx-telemetry-db"
-database_id = "YOUR_D1_DATABASE_ID"
+database_id = "23f9e6fa-54a4-403a-b505-3c6121e4fae8"
 
 [vars]
 # Set to your Cloudflare Pages URL in production (e.g. https://bangfx-dashboard.pages.dev)
