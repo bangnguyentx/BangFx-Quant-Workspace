@@ -1,0 +1,218 @@
+[
+  {
+    "id": "assetPreset",
+    "name": "Chế độ Tài sản (Tự tối ưu SL & Session)",
+    "type": "select",
+    "defval": "Auto (XAU / NAS / FX Map)",
+    "options": [
+      "Auto (XAU / NAS / FX Map)",
+      "XAUUSD M5-M15 (Absorption + Sweep)",
+      "NAS100 M5-M15 (NY Sweep + Structural SL)",
+      "Map Only (Chỉ vẽ Cấu trúc & Order Flow)"
+    ]
+  },
+  {
+    "id": "sessionFilter",
+    "name": "Lọc Phiên Kích Hoạt A+ (NY Time)",
+    "type": "select",
+    "defval": "Auto Tối Ưu (NY cho M5 / LDN+NY cho M15)",
+    "options": [
+      "Auto Tối Ưu (NY cho M5 / LDN+NY cho M15)",
+      "NY Prime (08:00-12:30 NY)",
+      "London + NY (02:00-15:30 NY)",
+      "24h (Chặn Rollover 16:50-18:10 NY)"
+    ]
+  },
+  {
+    "id": "tzShiftHours",
+    "name": "Bù Múi Giờ Feed (0 = Pure UTC)",
+    "type": "int",
+    "defval": 0
+  },
+  {
+    "id": "pivotLen",
+    "name": "Độ dài Pivot Nhân Quả (L=4 khuyến nghị)",
+    "type": "int",
+    "defval": 4
+  },
+  {
+    "id": "maxActiveZones",
+    "name": "Số vùng POI tối đa mỗi chiều (Chống rối)",
+    "type": "int",
+    "defval": 2
+  },
+  {
+    "id": "fvgMinAtr",
+    "name": "Độ rộng FVG tối thiểu (x ATR)",
+    "type": "float",
+    "defval": 0.16
+  },
+  {
+    "id": "vpBins",
+    "name": "Số tầng Wave Volume Profile (Bins)",
+    "type": "int",
+    "defval": 24
+  },
+  {
+    "id": "bubbleMult",
+    "name": "Ngưỡng Big Volume Bubble (Session RVOL)",
+    "type": "float",
+    "defval": 1.65
+  },
+  {
+    "id": "useSessionNormVol",
+    "name": "Chuẩn hóa Volume theo Giờ Phiên NY",
+    "type": "bool",
+    "defval": true
+  },
+  {
+    "id": "useShockGuard",
+    "name": "Chặn Rollover & Sốc Tin (VolRatio 0.55-2.40)",
+    "type": "bool",
+    "defval": true
+  },
+  {
+    "id": "preAlertPadAtr",
+    "name": "Khoảng đệm Pre-Alert trước biên LVN/OB (x ATR)",
+    "type": "float",
+    "defval": 0.35
+  },
+  {
+    "id": "slPadAtr",
+    "name": "Đệm SL chống quét râu CFD (x ATR)",
+    "type": "float",
+    "defval": 0.25
+  },
+  {
+    "id": "minSlAtr",
+    "name": "Sàn SL cấu trúc tối thiểu (x ATR, NAS=1.0)",
+    "type": "float",
+    "defval": 0.75
+  },
+  {
+    "id": "exitMode",
+    "name": "Cơ chế Quản Lý Lệnh Gợi Ý",
+    "type": "select",
+    "defval": "Trail EMA20 (BE @ 1.3R)",
+    "options": [
+      "Trail EMA20 (BE @ 1.3R)",
+      "Fixed 2.5R / POC Cấu Trúc",
+      "Partial 50% @ 1.4R + Trail EMA20"
+    ]
+  },
+  {
+    "id": "showMtfHud",
+    "name": "Hiện Bảng MTF Bias (15m / 1H / 4H / 1D)",
+    "type": "bool",
+    "defval": true
+  },
+  {
+    "id": "showStructure",
+    "name": "Hiện Cấu Trúc BOS / CHoCH Nhân Quả",
+    "type": "bool",
+    "defval": true
+  },
+  {
+    "id": "showEquilibrium",
+    "name": "Hiện Đường Equilibrium (50% Dealing Range)",
+    "type": "bool",
+    "defval": true
+  },
+  {
+    "id": "showObFvg",
+    "name": "Hiện Vùng Hợp Lưu OF-OB + FVG (Tự dọn Mitigation)",
+    "type": "bool",
+    "defval": true
+  },
+  {
+    "id": "showWaveProfile",
+    "name": "Hiện Auto Wave Volume Profile (POC / VAH / VAL / LVN)",
+    "type": "bool",
+    "defval": true
+  },
+  {
+    "id": "showPreAlert",
+    "name": "Hiện Đường Pre-Alert Chuông Trước Vùng Trũng",
+    "type": "bool",
+    "defval": true
+  },
+  {
+    "id": "showBubbles",
+    "name": "Hiện Bóng Khối Lượng Lớn (Big Volume Bubbles)",
+    "type": "bool",
+    "defval": true
+  },
+  {
+    "id": "showReversalDots",
+    "name": "Hiện Chấm Tròn Xác Nhận Đảo Chiều (Teal Dot)",
+    "type": "bool",
+    "defval": true
+  },
+  {
+    "id": "showCvdRibbon",
+    "name": "Hiện Dải Mini-CVD Tích Hợp Góc Dưới",
+    "type": "bool",
+    "defval": true
+  },
+  {
+    "id": "showTradePlan",
+    "name": "Hiện Tín Hiệu A+ & Hộp Entry / SL / TP Sống",
+    "type": "bool",
+    "defval": true
+  },
+  {
+    "id": "maxHistTrades",
+    "name": "Số hộp lệnh lịch sử tối đa trên chart",
+    "type": "int",
+    "defval": 10
+  },
+  {
+    "id": "colBull",
+    "name": "Màu Tăng / OF-OB Cầu / Big Buy",
+    "type": "color",
+    "tab": "style",
+    "defval": "#14b8a6"
+  },
+  {
+    "id": "colBear",
+    "name": "Màu Giảm / Supply OB / Big Sell",
+    "type": "color",
+    "tab": "style",
+    "defval": "#ef5350"
+  },
+  {
+    "id": "colFvg",
+    "name": "Màu Dải FVG Hợp Lưu (Hổ phách)",
+    "type": "color",
+    "tab": "style",
+    "defval": "#eab308"
+  },
+  {
+    "id": "colPoc",
+    "name": "Màu Đường POC (Vàng đậm)",
+    "type": "color",
+    "tab": "style",
+    "defval": "#f59e0b"
+  },
+  {
+    "id": "colLvn",
+    "name": "Màu Khung Vùng Trũng LVN & VAH/VAL",
+    "type": "color",
+    "tab": "style",
+    "defval": "#e2e8f0"
+  },
+  {
+    "id": "colPreAlert",
+    "name": "Màu Đường Pre-Alert Chuông",
+    "type": "color",
+    "tab": "style",
+    "defval": "#f97316"
+  },
+  {
+    "id": "colTrail",
+    "name": "Màu Đường SL Dịch BE / Trail",
+    "type": "color",
+    "tab": "style",
+    "defval": "#fbbf24"
+  }
+]

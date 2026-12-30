@@ -1,0 +1,61 @@
+================================================================================
+HƯỚNG DẪN CÀI ĐẶT NHANH — SMC STRUCTURAL MAP × FABIO ORDER-FLOW PRO v1.0
+================================================================================
+
+1. CÀI ĐẶT TRÊN THE FREE CHART (KHUYÊN DÙNG — ĐÃ PASS 100% SCHEMA & RUNTIME)
+--------------------------------------------------------------------------------
+A. Cài Chỉ Báo Chính (Main Overlay — Bản đồ SMC Ảnh 1 + Wave VP + Bubbles + HUD):
+   1. Mở The Free Chart -> vào trình chỉnh sửa Custom Indicator.
+   2. Đặt chế độ: Overlay = ON (Hiển thị đè lên biểu đồ nến chính).
+   3. Tab Inputs (JSON): Copy toàn bộ nội dung file:
+      01_TheFreeChart_JS/SMC_Fabio_OrderFlow_Pro_Inputs.json
+   4. Tab Script (JS): Copy toàn bộ nội dung file:
+      01_TheFreeChart_JS/SMC_Fabio_OrderFlow_Pro.js
+   5. Bấm Save & Add to Chart.
+
+B. Cài Khung Phụ CVD Riêng (Tùy Chọn — Giống 100% Khung Dưới Video 1):
+   * Lưu ý: Bản Overlay chính ĐÃ CÓ SẴN CVD Mini-Ribbon ngay đáy biểu đồ + trạng thái
+     BUY/SELL CONTROL trên HUD. Chỉ cài thêm file này nếu muốn xem biểu đồ CVD lớn riêng biệt:
+   1. Tạo 1 Custom Indicator thứ hai với chế độ: Overlay = OFF (Sub-Pane).
+   2. Tab Inputs (JSON): Copy file 01_TheFreeChart_JS/SMC_Fabio_CVD_Subpane_Inputs.json
+   3. Tab Script (JS):   Copy file 01_TheFreeChart_JS/SMC_Fabio_CVD_Subpane.js
+
+C. Cài Cảnh Báo Tự Động (Native Alerts trên The Free Chart):
+   - Chỉ báo chính xuất sẵn 4 đường alert chuẩn:
+     1) Pre-Alert Bullish LVN/OB (🔔 Chuông báo giá sắp chạm vùng Cầu)
+     2) Pre-Alert Bearish LVN/OB (🔔 Chuông báo giá sắp chạm vùng Cung)
+     3) A+ BUY Signal Confirmed  (▲ Tín hiệu Mua A+ đóng nến 0% Repaint)
+     4) A+ SELL Signal Confirmed (▼ Tín hiệu Bán A+ đóng nến 0% Repaint)
+   - Trong hộp thoại Create Alert của The Free Chart: chọn "Crosses Above Close" trên
+     plot tương ứng (hệ thống đã cài xung chuẩn close*0.9999 -> close*1.0001).
+
+2. CÀI ĐẶT TRÊN TRADINGVIEW (PINE SCRIPT v5 — CÓ LTF 1M INTRABAR DELTA THẬT)
+--------------------------------------------------------------------------------
+   1. Mở TradingView -> Pine Editor -> xóa code mẫu mặc định.
+   2. Copy toàn bộ file: 02_TradingView_Pine_v5/SMC_Fabio_OrderFlow_Pro.pine
+   3. Bấm "Add to chart".
+   4. Khi chạy trên khung M5 / M15 / H1, chỉ báo TỰ ĐỘNG gọi `request.security_lower_tf("1")`
+      để tính Delta nội tại nến 1 phút (sát dòng tiền thực tế nhất có thể trên CFD).
+      Trên HUD góc dưới trái sẽ hiển thị rõ "Delta Engine: LTF 1m Intrabar".
+   5. Bấm chuột phải -> Add Alert -> chọn 1 trong 4 điều kiện Pre-Alert hoặc A+ Buy/Sell.
+
+3. CẤU HÌNH MẶC ĐỊNH ĐÃ KHÓA SẴN THEO KIỂM ĐỊNH 12 THÁNG M1-EXACT
+--------------------------------------------------------------------------------
+   - XAUUSD M5 : Tự bật chế độ NY Prime (19:30-00:00 VN hè / 20:30-01:00 VN đông),
+                 POI Absorption-Reclaim + SL Pad 0.25 ATR + Trail EMA20 (PF 1.84, Avg RR 2.45x).
+   - XAUUSD M15: Tự bật chế độ London+NY Liquidity Sweep-Absorb + Trail EMA20
+                 (PF 3.39, WR 63.3%, Avg RR 1.96x).
+   - NAS100 M5/M15: Tự bật chế độ NY Prime Sweep-Absorb + Structural SL Floor >= 1.0 ATR
+                 (chống quét stop-hunt CFD) + Fixed 2.5R / Prev POC (PF 1.36, Avg RR 2.05-2.18x).
+   - EURUSD / GBPUSD (FX CFD): Tự động chuyển sang "FX Structural Map Only (Tắt Tín Hiệu)"
+                 do kiểm định 12 tháng chứng minh tick-volume FX CFD có PF < 0.62 — chỉ dùng
+                 bản đồ cấu trúc MTF + OB/FVG + Equilibrium để đọc bối cảnh.
+
+4. QUY TẮC VÀNG CHỐNG RỐI CHART & CHỐNG BẪY CFD
+--------------------------------------------------------------------------------
+   - KHÔNG BAO GIỜ đặt lệnh Limit mù ngay biên LVN/OB khi chưa thấy nến hấp thụ đóng cửa!
+   - KHÔNG BAO GIỜ đuổi theo nến Big Volume Bubble thân quá lớn (> 1.95 ATR) — 12M audit
+     chứng minh đuổi nến nổ volume thua lỗ nặng trên cả XAU (-7.1R) lẫn NAS (-68.5R).
+   - Xem đầy đủ sách hướng dẫn & 3 sơ đồ trực quan tại:
+     03_Playbook_And_Quant_Audit/SMC_Fabio_OrderFlow_Playbook.html
+================================================================================

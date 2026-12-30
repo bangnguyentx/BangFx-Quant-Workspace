@@ -1,0 +1,798 @@
+//@version=5
+// ============================================================================
+// SMC Structural Map (Ảnh 1) × Fabio Order-Flow Pro v1.0 (TradingView Pine v5)
+// ----------------------------------------------------------------------------
+// Kiến trúc đã kiểm định 12 tháng M1-Exact (Vantage Pure UTC, Zero OOS-Leak):
+//  1. LTF 1m Intrabar Delta & Session CVD (request.security_lower_tf "1")
+//     -> Tự động fallback sang Body-Weighted Proxy (70% Body + 30% CLV) trên M1.
+//  2. Session-Normalized RVOL (chuẩn hóa theo từng giờ NY để triệt tiêu méo
+//     volume 2.7x–3.9x giữa Rollover và NY Open 09:30–10:30 NY).
+//  3. Image 1 Minimalist SMC Map: MTF Matrix (15m/1H/4H/1D), Causal BOS/CHoCH,
+//     Equilibrium 50%, max 2 unmitigated OF-OB + FVG stack, Teal Signal Dot.
+//  4. Auto Wave Volume Profile (1 sóng đẩy active): POC vàng, VAH/VAL trắng,
+//     hộp LVN "Vùng trũng" + đường Pre-Alert nét đứt báo sớm trước biên vùng.
+//  5. A+ Entry Engine (0% Repaint, barstate.isconfirmed) + Live SL/TP Box:
+//     - XAUUSD M5 : NY Prime POI Absorption-Reclaim + Pad 0.25 ATR + Trail EMA20
+//     - XAUUSD M15+: LDN+NY Sweep-Absorb + SL>=0.9 ATR + Trail EMA20
+//     - NAS100    : NY Prime Sweep-Absorb + Structural SL>=1.0 ATR + Fixed 2.5R/POC
+//     - FX (EUR/GBP): Mặc định Map Only (tắt tín hiệu CFD do audit 12M PF < 0.62)
+//  6. Chuẩn hiển thị thống kê: CHỈ DÙNG Avg RR (Payoff trung bình).
+// ============================================================================
+indicator("SMC Structural Map x Fabio Order-Flow Pro v1.0", shorttitle="SMC×Fabio OF Pro", overlay=true, max_boxes_count=220, max_lines_count=220, max_labels_count=220, max_bars_back=500)
+
+// ─── GROUP 1: CHẾ ĐỘ VẬN HÀNH & BỘ LỌC THỰC CHIẾN ──────────────────────────
+string grpCore    = "1. Chế Độ Vận Hành & Phiên (Anti-Overfit)"
+string inpPreset  = input.string("Auto (Nhận diện cặp)", "Chế độ tài sản", options=["Auto (Nhận diện cặp)", "XAUUSD (POI-Absorb / Sweep)", "NAS100 (Sweep + SL>=1.0 ATR)", "Map & Order-Flow Only (Tắt Tín Hiệu)"], group=grpCore)
+string inpSession = input.string("Auto (Tối ưu theo khung)", "Cửa sổ phiên giao dịch", options=["Auto (Tối ưu theo khung)", "NY Prime (08:00-12:30 NY)", "London + NY (02:00-15:30 NY)", "24h (Trừ Rollover)"], group=grpCore)
+bool   inpShockGd = input.bool(true, "Bật Shock & Rollover Guard (16:50-18:10 NY + VolRatio)", group=grpCore)
+int    inpCalcBar = input.int(1500, "Cửa sổ tính toán (nến gần nhất — chống RE10110)", minval=300, maxval=3000, group=grpCore)
+
+// ─── GROUP 2: CẤU TRÚC SMC & VÙNG POI (ẢNH 1) ──────────────────────────────
+string grpSmc     = "2. Cấu Trúc SMC (Ảnh 1 Minimalist)"
+int    inpPivLen  = input.int(4, "Độ dài Pivot cấu trúc (L — Causal)", minval=2, maxval=8, group=grpSmc)
+int    inpMaxZone = input.int(2, "Số vùng OF-OB/FVG active tối đa mỗi phe", minval=1, maxval=4, group=grpSmc)
+float  inpFvgAtr  = input.float(0.18, "Kích thước FVG tối thiểu (×ATR)", minval=0.05, maxval=1.0, step=0.02, group=grpSmc)
+bool   inpShowMtf = input.bool(true, "Hiện bảng MTF Bias Matrix (15 / 1H / 4H / 1D)", group=grpSmc)
+bool   inpShowBos = input.bool(true, "Hiện đường BOS / CHoCH + Chấm tròn đảo chiều", group=grpSmc)
+bool   inpShowEq  = input.bool(true, "Hiện đường Equilibrium (50% Dealing Range)", group=grpSmc)
+bool   inpShowPoi = input.bool(true, "Hiện vùng hợp lưu OF-OB + FVG (Tự dọn Mitigated)", group=grpSmc)
+
+// ─── GROUP 3: FABIO ORDER-FLOW (WAVE VP, BUBBLES, PRE-ALERT, CVD) ──────────
+string grpFabio   = "3. Fabio Order-Flow (Wave VP, Bubbles, Pre-Alert)"
+bool   inpShowWvp = input.bool(true, "Hiện Auto Wave Volume Profile (POC / VAH / VAL / LVN)", group=grpFabio)
+int    inpVpBins  = input.int(24, "Số mức giá (Bins) Wave Volume Profile", minval=16, maxval=36, group=grpFabio)
+bool   inpShowPre = input.bool(true, "Hiện đường Pre-Alert trước biên LVN / OF-OB", group=grpFabio)
+float  inpPrePad  = input.float(0.35, "Khoảng đệm Pre-Alert (×ATR)", minval=0.10, maxval=1.20, step=0.05, group=grpFabio)
+bool   inpShowBub = input.bool(true, "Hiện Bóng Khối Lượng Lớn (Session RVOL)", group=grpFabio)
+float  inpBubMult = input.float(1.65, "Ngưỡng lọc Big Volume Bubble (Session RVOL)", minval=1.20, maxval=3.50, step=0.05, group=grpFabio)
+bool   inpShowHud = input.bool(true, "Hiện HUD Tóm Tắt (CVD + Avg RR + PF)", group=grpFabio)
+
+// ─── GROUP 4: TÍN HIỆU A+ & QUẢN LÝ LỆNH LIVE ─────────────────────────────
+string grpSig     = "4. Tín Hiệu A+ & Hộp SL/TP Live (0% Repaint)"
+bool   inpShowSig = input.bool(true, "Hiện tín hiệu A+ & Hộp Entry / SL / TP", group=grpSig)
+string inpExitMod = input.string("Auto (Tối ưu theo cặp)", "Cơ chế quản lý thoát lệnh", options=["Auto (Tối ưu theo cặp)", "Trail EMA20 (BE @ 1.3R)", "Partial 50% @ 1.4R + Trail", "Fixed 2.5R / Prev POC"], group=grpSig)
+float  inpSlPad   = input.float(0.25, "SL Pad chống stop-hunt CFD (×ATR)", minval=0.0, maxval=1.0, step=0.05, group=grpSig)
+float  inpMinSl   = input.float(0.55, "Sàn SL tối thiểu XAU (×ATR; NAS auto >=1.0)", minval=0.25, maxval=1.80, step=0.05, group=grpSig)
+
+// ─── GROUP 5: MÀU SẮC INSTITUTIONAL DARK SLATE (ẢNH 1) ─────────────────────
+string grpCol     = "5. Bảng Màu Institutional (Ảnh 1)"
+color  colBull    = input.color(#14b8a6, "Màu Tăng (Teal Institutional)", group=grpCol)
+color  colBear    = input.color(#ef5350, "Màu Giảm (Coral Institutional)", group=grpCol)
+color  colFvg     = input.color(#eab308, "Màu FVG Imbalance (Amber)", group=grpCol)
+color  colPoc     = input.color(#f59e0b, "Màu POC & Pre-Alert (Gold)", group=grpCol)
+color  colVal     = input.color(#e2e8f0, "Màu VAH / VAL / LVN (Slate White)", group=grpCol)
+
+// ─── 1. SYMBOL DETECTION & AUTO PRESET RESOLUTION ──────────────────────────
+string symUp   = str.upper(syminfo.ticker)
+bool   isXau   = str.contains(symUp, "XAU") or str.contains(symUp, "GOLD")
+bool   isNas   = str.contains(symUp, "NAS") or str.contains(symUp, "US100") or str.contains(symUp, "NDX") or str.contains(symUp, "USTEC") or str.contains(symUp, "NQ")
+bool   isFx    = not isXau and not isNas and (str.contains(symUp, "EUR") or str.contains(symUp, "GBP") or str.contains(symUp, "USD") or str.contains(symUp, "JPY") or str.contains(symUp, "AUD") or str.contains(symUp, "CAD"))
+
+bool   mapOnly = inpPreset == "Map & Order-Flow Only (Tắt Tín Hiệu)" or (inpPreset == "Auto (Nhận diện cặp)" and isFx)
+bool   useNas  = inpPreset == "NAS100 (Sweep + SL>=1.0 ATR)" or (inpPreset == "Auto (Nhận diện cặp)" and isNas)
+bool   useXau  = not mapOnly and not useNas
+
+int    tfSec   = timeframe.in_seconds()
+int    barMin  = math.max(1, int(math.round(tfSec / 60.0)))
+float  effMinSl = useNas ? math.max(1.0, inpMinSl) : (barMin >= 15 ? math.max(0.90, inpMinSl) : inpMinSl)
+float  effSlPad = useNas ? math.max(0.40, inpSlPad) : inpSlPad
+
+string effExit = inpExitMod == "Auto (Tối ưu theo cặp)" ? (useNas ? "Fixed 2.5R / Prev POC" : "Trail EMA20 (BE @ 1.3R)") : inpExitMod
+bool   inCalcWin = (last_bar_index - bar_index) <= inpCalcBar
+
+// ─── 2. CORE INDICATORS & TRUE LTF 1M INTRABAR DELTA ENGINE ────────────────
+float atr14    = ta.atr(14)
+float atrSma   = ta.sma(atr14, 100)
+float volRatio = not na(atrSma) and atrSma > 1e-9 ? atr14 / atrSma : 1.0
+float ema20    = ta.ema(close, 20)
+
+// Intrabar delta helper for request.security_lower_tf("1")
+f_intrabar_delta() =>
+    float r = math.max(1e-9, high - low)
+    float b = (close - open) / r
+    float c = 2.0 * (close - low) / r - 1.0
+    volume * (0.70 * b + 0.30 * c)
+
+array<float> ltfDeltaArr = request.security_lower_tf(syminfo.tickerid, "1", f_intrabar_delta())
+
+float barRng   = math.max(1e-9, high - low)
+float proxyDlt = volume * (0.70 * ((close - open) / barRng) + 0.30 * (2.0 * (close - low) / barRng - 1.0))
+bool  hasLtf   = tfSec > 60 and array.size(ltfDeltaArr) > 0
+float barDelta = proxyDlt
+if hasLtf
+    float accD = 0.0
+    int szD = array.size(ltfDeltaArr)
+    for k = 0 to szD - 1
+        float vD = array.get(ltfDeltaArr, k)
+        if not na(vD)
+            accD += vD
+    barDelta := accD
+
+// NY Timezone (Handles US DST natively in Pine v5!)
+int nyHr  = hour(time, "America/New_York")
+int nyMin = minute(time, "America/New_York")
+int nyMod = nyHr * 60 + nyMin
+int nyDay = dayofmonth(time, "America/New_York")
+
+// Session CVD resetting at 18:00 America/New_York (CME Futures Daily Open)
+var float sessCvd   = 0.0
+var int   lastSKey  = -1
+int       curSKey   = nyMod >= 1080 ? (nyDay * 10 + 1) : (nyDay * 10)
+bool      newSess   = bar_index > 0 and curSKey != lastSKey and nyMod >= 1080 and (nyMod[1] < 1080 or nyDay != nyDay[1])
+if newSess
+    sessCvd := barDelta
+else
+    sessCvd += barDelta
+lastSKey := curSKey
+float cvdEma = ta.ema(sessCvd, 9)
+
+// Causal Session-Normalized Volume Baseline (24 NY-hour EMA buckets)
+float volSma20 = ta.sma(volume, 20)
+var array<float> hrVolEma = array.new_float(24, na)
+float curHrBase = array.get(hrVolEma, nyHr)
+float safeBase  = not na(curHrBase) and curHrBase > 0 ? curHrBase : math.max(1.0, nz(volSma20, volume))
+float rvolSess  = volume / math.max(1.0, safeBase)
+if barstate.isconfirmed
+    float updBase = na(curHrBase) ? math.max(1.0, volume) : (0.08 * math.max(1.0, volume) + 0.92 * curHrBase)
+    array.set(hrVolEma, nyHr, updBase)
+
+// ─── 3. MTF BIAS MATRIX (15m / 1H / 4H / 1D — STRICT ZERO-REPAINT) ──────────
+f_mtf_bias() =>
+    float e21 = ta.ema(close, 21)
+    float e50 = ta.ema(close, 50)
+    close > e21 and e21 >= e50 ? 1 : (close < e21 and e21 <= e50 ? -1 : 0)
+
+int bias15m = request.security(syminfo.tickerid, "15",  f_mtf_bias()[1], barmerge.gaps_off, barmerge.lookahead_off)
+int bias1H  = request.security(syminfo.tickerid, "60",  f_mtf_bias()[1], barmerge.gaps_off, barmerge.lookahead_off)
+int bias4H  = request.security(syminfo.tickerid, "240", f_mtf_bias()[1], barmerge.gaps_off, barmerge.lookahead_off)
+int bias1D  = request.security(syminfo.tickerid, "D",   f_mtf_bias()[1], barmerge.gaps_off, barmerge.lookahead_off)
+
+// ─── 4. CAUSAL PIVOTS, BOS/CHoCH, EQUILIBRIUM & OF-OB/FVG ZONES ────────────
+float phVal = ta.pivothigh(high, inpPivLen, inpPivLen)
+float plVal = ta.pivotlow(low, inpPivLen, inpPivLen)
+
+var float lastPhPx  = na
+var int   lastPhIdx = na
+var bool  lastPhBrk = false
+var float lastPlPx  = na
+var int   lastPlIdx = na
+var bool  lastPlBrk = false
+var float swingHi   = na
+var float swingLo   = na
+var int   strTrend  = 0
+
+// FIFO Arrays for Clean Chart Management (Zero Clutter)
+var array<line>  structLines  = array.new_line()
+var array<label> structLabels = array.new_label()
+var array<label> dotLabels    = array.new_label()
+
+var array<box>   bullObBoxes  = array.new_box()
+var array<box>   bullFvgBoxes = array.new_box()
+var array<line>  bullInvLines = array.new_line()
+var array<float> bullObTops   = array.new_float()
+var array<float> bullObBots   = array.new_float()
+var array<bool>  bullObMit    = array.new_bool()
+
+var array<box>   bearObBoxes  = array.new_box()
+var array<box>   bearFvgBoxes = array.new_box()
+var array<line>  bearInvLines = array.new_line()
+var array<float> bearObTops   = array.new_float()
+var array<float> bearObBots   = array.new_float()
+var array<bool>  bearObMit    = array.new_bool()
+
+var array<float> fvgTops = array.new_float()
+var array<float> fvgBots = array.new_float()
+var array<int>   fvgDirs = array.new_int()
+var array<int>   fvgIdxs = array.new_int()
+var array<bool>  fvgMits = array.new_bool()
+
+// Active Wave Volume Profile state (Strictly 1 active wave at a time!)
+var int   waveStartIdx = na
+var int   waveEndIdx   = na
+var int   waveDir      = 0
+var float wavePocPx    = na
+var float prevWavePoc  = na
+var float waveVahPx    = na
+var float waveValPx    = na
+var float waveLvnLo    = na
+var float waveLvnHi    = na
+
+var array<box>   vpBoxes  = array.new_box()
+var array<line>  vpLines  = array.new_line()
+var array<label> vpLabels = array.new_label()
+
+f_clear_vp() =>
+    while array.size(vpBoxes) > 0
+        box.delete(array.pop(vpBoxes))
+    while array.size(vpLines) > 0
+        line.delete(array.pop(vpLines))
+    while array.size(vpLabels) > 0
+        label.delete(array.pop(vpLabels))
+
+f_build_wave_vp(int sIdx, int eIdx, int wDir) =>
+    int span = math.min(110, eIdx - sIdx)
+    float pocOut = na
+    float vahOut = na
+    float valOut = na
+    float lvnLOut = na
+    float lvnHOut = na
+    if span >= 3 and (bar_index - sIdx) < 480 and (bar_index - eIdx) >= 0
+        int effStart = eIdx - span
+        float wHi = -1e18
+        float wLo = 1e18
+        for idx = effStart to eIdx
+            int off = bar_index - idx
+            if off >= 0 and off < 490
+                if high[off] > wHi
+                    wHi := high[off]
+                if low[off] < wLo
+                    wLo := low[off]
+        if wHi > wLo
+            int nB = inpVpBins
+            float step = (wHi - wLo) / nB
+            array<float> bins = array.new_float(nB, 0.0)
+            float totV = 0.0
+            for idx = effStart to eIdx
+                int off = bar_index - idx
+                if off >= 0 and off < 490
+                    int loB = math.max(0, math.min(nB - 1, int(math.floor((low[off] - wLo) / step))))
+                    int hiB = math.max(0, math.min(nB - 1, int(math.floor((high[off] - wLo) / step))))
+                    float share = math.max(1.0, volume[off]) / math.max(1, hiB - loB + 1)
+                    for bI = loB to hiB
+                        array.set(bins, bI, array.get(bins, bI) + share)
+                        totV += share
+            if totV > 0
+                int pocBin = 0
+                float maxV = -1.0
+                for bI = 0 to nB - 1
+                    float bv = array.get(bins, bI)
+                    if bv > maxV
+                        maxV := bv
+                        pocBin := bI
+                // Value Area 70% expansion
+                int vaLo = pocBin
+                int vaHi = pocBin
+                float accV = array.get(bins, pocBin)
+                float tgtV = totV * 0.70
+                while accV < tgtV and (vaLo > 0 or vaHi < nB - 1)
+                    float vUp = vaHi < nB - 1 ? array.get(bins, vaHi + 1) : -1.0
+                    float vDn = vaLo > 0 ? array.get(bins, vaLo - 1) : -1.0
+                    if vUp >= vDn and vaHi < nB - 1
+                        vaHi += 1
+                        accV += array.get(bins, vaHi)
+                    else if vaLo > 0
+                        vaLo -= 1
+                        accV += array.get(bins, vaLo)
+                    else
+                        break
+                // LVN (Vùng trũng) in inner 18%–82% of impulse wave
+                int lFrom = math.max(2, int(math.floor(nB * 0.18)))
+                int lTo   = math.min(nB - 3, int(math.floor(nB * 0.82)))
+                int lvnBin = lFrom
+                float minV = 1e18
+                for bI = lFrom to lTo
+                    float bv = array.get(bins, bI)
+                    if bv < minV
+                        minV := bv
+                        lvnBin := bI
+                pocOut  := wLo + (pocBin + 0.5) * step
+                vahOut  := wLo + (vaHi + 1.0) * step
+                valOut  := wLo + vaLo * step
+                lvnLOut := wLo + lvnBin * step
+                lvnHOut := wLo + (lvnBin + 1.0) * step
+
+                if inpShowWvp and inCalcWin
+                    f_clear_vp()
+                    int xL = effStart
+                    int maxBarW = math.max(5, math.min(18, int(math.floor(span * 0.55))))
+                    for bI = 0 to nB - 1
+                        float bv = array.get(bins, bI)
+                        int bw = math.max(1, int(math.round((bv / math.max(1e-6, maxV)) * maxBarW)))
+                        float y0 = wLo + bI * step
+                        float y1 = y0 + step * 0.84
+                        color cBar = bI == pocBin ? color.new(colPoc, 25) : (bI >= vaLo and bI <= vaHi ? color.new(#94a3b8, 60) : color.new(#475569, 76))
+                        array.push(vpBoxes, box.new(xL, y1, xL + bw, y0, border_color=na, bgcolor=cBar))
+                    // LVN Box ("Vùng trũng")
+                    array.push(vpBoxes, box.new(xL, lvnHOut, bar_index + 16, lvnLOut, border_color=color.new(colVal, 35), border_width=1, bgcolor=color.new(colVal, 92)))
+                    array.push(vpLabels, label.new(bar_index + 16, (lvnLOut + lvnHOut) * 0.5, "Vùng trũng (LVN)", style=label.style_label_left, color=color.new(#0b0f17, 20), textcolor=colVal, size=size.tiny))
+                    // POC Gold + VAH/VAL White
+                    array.push(vpLines, line.new(xL, pocOut, bar_index + 14, pocOut, color=colPoc, width=2))
+                    array.push(vpLines, line.new(xL, vahOut, bar_index + 10, vahOut, color=color.new(colVal, 30), width=1))
+                    array.push(vpLines, line.new(xL, valOut, bar_index + 10, valOut, color=color.new(colVal, 30), width=1))
+                    array.push(vpLabels, label.new(bar_index + 14, pocOut, "POC", style=label.style_label_left, color=color.new(#0b0f17, 30), textcolor=colPoc, size=size.tiny))
+    [pocOut, vahOut, valOut, lvnLOut, lvnHOut]
+
+// Update Causal Pivots strictly on confirmed bars
+if barstate.isconfirmed
+    if not na(phVal)
+        lastPhPx  := phVal
+        lastPhIdx := bar_index - inpPivLen
+        lastPhBrk := false
+        swingHi   := phVal
+    if not na(plVal)
+        lastPlPx  := plVal
+        lastPlIdx := bar_index - inpPivLen
+        lastPlBrk := false
+        swingLo   := plVal
+
+    // Causal FVG detection
+    if bar_index >= 2 and not na(atr14)
+        if low > high[2] and (low - high[2]) >= atr14 * inpFvgAtr
+            array.push(fvgTops, low)
+            array.push(fvgBots, high[2])
+            array.push(fvgDirs, 1)
+            array.push(fvgIdxs, bar_index)
+            array.push(fvgMits, false)
+        else if high < low[2] and (low[2] - high) >= atr14 * inpFvgAtr
+            array.push(fvgTops, low[2])
+            array.push(fvgBots, high)
+            array.push(fvgDirs, -1)
+            array.push(fvgIdxs, bar_index)
+            array.push(fvgMits, false)
+        if array.size(fvgTops) > 24
+            array.shift(fvgTops)
+            array.shift(fvgBots)
+            array.shift(fvgDirs)
+            array.shift(fvgIdxs)
+            array.shift(fvgMits)
+
+    // Auto-Clean Mitigation for Bull & Bear OB/FVG Zones
+    int nFvg = array.size(fvgTops)
+    if nFvg > 0
+        for z = 0 to nFvg - 1
+            if not array.get(fvgMits, z)
+                int fd = array.get(fvgDirs, z)
+                if (fd == 1 and close < array.get(fvgBots, z)) or (fd == -1 and close > array.get(fvgTops, z))
+                    array.set(fvgMits, z, true)
+
+    int nBullZ = array.size(bullObBoxes)
+    if nBullZ > 0
+        for z = 0 to nBullZ - 1
+            if not array.get(bullObMit, z)
+                if close < array.get(bullObBots, z)
+                    array.set(bullObMit, z, true)
+                    box.set_right(array.get(bullObBoxes, z), bar_index)
+                    box.set_bgcolor(array.get(bullObBoxes, z), color.new(colBull, 94))
+                    line.set_x2(array.get(bullInvLines, z), bar_index)
+                    box fb = array.get(bullFvgBoxes, z)
+                    if not na(fb)
+                        box.set_right(fb, bar_index)
+                else
+                    box.set_right(array.get(bullObBoxes, z), bar_index + 12)
+                    line.set_x2(array.get(bullInvLines, z), bar_index + 12)
+                    box fb = array.get(bullFvgBoxes, z)
+                    if not na(fb)
+                        box.set_right(fb, bar_index + 12)
+
+    int nBearZ = array.size(bearObBoxes)
+    if nBearZ > 0
+        for z = 0 to nBearZ - 1
+            if not array.get(bearObMit, z)
+                if close > array.get(bearObTops, z)
+                    array.set(bearObMit, z, true)
+                    box.set_right(array.get(bearObBoxes, z), bar_index)
+                    box.set_bgcolor(array.get(bearObBoxes, z), color.new(colBear, 94))
+                    line.set_x2(array.get(bearInvLines, z), bar_index)
+                    box fb = array.get(bearFvgBoxes, z)
+                    if not na(fb)
+                        box.set_right(fb, bar_index)
+                else
+                    box.set_right(array.get(bearObBoxes, z), bar_index + 12)
+                    line.set_x2(array.get(bearInvLines, z), bar_index + 12)
+                    box fb = array.get(bearFvgBoxes, z)
+                    if not na(fb)
+                        box.set_right(fb, bar_index + 12)
+
+    // Bullish BOS / CHoCH
+    if not na(lastPhPx) and not lastPhBrk and close > lastPhPx
+        lastPhBrk := true
+        string bKind = strTrend == -1 ? "CHoCH" : "BOS"
+        strTrend := 1
+        if inpShowBos and inCalcWin
+            array.push(structLines, line.new(lastPhIdx, lastPhPx, bar_index, lastPhPx, color=colBull, width=1))
+            int midX = int(math.round((lastPhIdx + bar_index) * 0.5))
+            array.push(structLabels, label.new(midX, lastPhPx, bKind, style=label.style_label_down, color=color.new(#0b0f17, 100), textcolor=colBull, size=size.tiny))
+            if array.size(structLines) > 16
+                line.delete(array.shift(structLines))
+                label.delete(array.shift(structLabels))
+        int legS = not na(lastPlIdx) and (bar_index - lastPlIdx) <= 85 ? lastPlIdx : math.max(0, bar_index - 20)
+        int obOff = math.min(bar_index, math.max(1, bar_index - legS))
+        for k = 1 to math.min(obOff + 2, 85)
+            if close[k] < open[k]
+                obOff := k
+                break
+        float obT = math.max(open[obOff], high[obOff])
+        float obB = low[obOff]
+        int obIdx = bar_index - obOff
+        // Teal Signal Dot at Impulse Origin (Image 1 signature)
+        if inpShowBos and inCalcWin and (bar_index - legS) < 480
+            array.push(dotLabels, label.new(legS, low[bar_index - legS], "●", style=label.style_label_up, color=color.new(#0b0f17, 100), textcolor=colBull, size=size.small))
+            if array.size(dotLabels) > 12
+                label.delete(array.shift(dotLabels))
+        // Stacked OF-OB + FVG Zone (Image 1 signature!)
+        if inpShowPoi and inCalcWin
+            box obBx = box.new(obIdx, obT, bar_index + 12, obB, border_color=color.new(colBull, 45), bgcolor=color.new(colBull, 82), text="OF-OB", text_color=colBull, text_size=size.tiny, text_halign=text.align_right)
+            line invL = line.new(obIdx, obB, bar_index + 12, obB, color=colBull, style=line.style_dashed, width=1)
+            box fvgBx = box(na)
+            int szF = array.size(fvgTops)
+            if szF > 0
+                for z = szF - 1 to 0
+                    if array.get(fvgDirs, z) == 1 and not array.get(fvgMits, z) and array.get(fvgIdxs, z) >= obIdx
+                        float ft = array.get(fvgTops, z)
+                        float fb = math.max(array.get(fvgBots, z), obT)
+                        if ft > fb and fb <= obT + atr14 * 1.2
+                            fvgBx := box.new(obIdx, ft, bar_index + 12, fb, border_color=color.new(colFvg, 50), bgcolor=color.new(colFvg, 82), text="FVG", text_color=colFvg, text_size=size.tiny, text_halign=text.align_right)
+                            break
+            array.push(bullObBoxes, obBx)
+            array.push(bullFvgBoxes, fvgBx)
+            array.push(bullInvLines, invL)
+            array.push(bullObTops, obT)
+            array.push(bullObBots, obB)
+            array.push(bullObMit, false)
+            if array.size(bullObBoxes) > inpMaxZone + 1
+                box.delete(array.shift(bullObBoxes))
+                box oldFb = array.shift(bullFvgBoxes)
+                if not na(oldFb)
+                    box.delete(oldFb)
+                line.delete(array.shift(bullInvLines))
+                array.shift(bullObTops)
+                array.shift(bullObBots)
+                array.shift(bullObMit)
+        // Update Auto Wave Volume Profile
+        if not na(wavePocPx)
+            prevWavePoc := wavePocPx
+        waveStartIdx := legS
+        waveEndIdx   := bar_index
+        waveDir      := 1
+        [pOut, vhOut, vlOut, lLo, lHi] = f_build_wave_vp(waveStartIdx, waveEndIdx, 1)
+        if not na(pOut)
+            wavePocPx := pOut
+            waveVahPx := vhOut
+            waveValPx := vlOut
+            waveLvnLo := lLo
+            waveLvnHi := lHi
+
+    // Bearish BOS / CHoCH
+    if not na(lastPlPx) and not lastPlBrk and close < lastPlPx
+        lastPlBrk := true
+        string bKind = strTrend == 1 ? "CHoCH" : "BOS"
+        strTrend := -1
+        if inpShowBos and inCalcWin
+            array.push(structLines, line.new(lastPlIdx, lastPlPx, bar_index, lastPlPx, color=colBear, width=1))
+            int midX = int(math.round((lastPlIdx + bar_index) * 0.5))
+            array.push(structLabels, label.new(midX, lastPlPx, bKind, style=label.style_label_up, color=color.new(#0b0f17, 100), textcolor=colBear, size=size.tiny))
+            if array.size(structLines) > 16
+                line.delete(array.shift(structLines))
+                label.delete(array.shift(structLabels))
+        int legS = not na(lastPhIdx) and (bar_index - lastPhIdx) <= 85 ? lastPhIdx : math.max(0, bar_index - 20)
+        int obOff = math.min(bar_index, math.max(1, bar_index - legS))
+        for k = 1 to math.min(obOff + 2, 85)
+            if close[k] > open[k]
+                obOff := k
+                break
+        float obT = high[obOff]
+        float obB = math.min(open[obOff], low[obOff])
+        int obIdx = bar_index - obOff
+        if inpShowBos and inCalcWin and (bar_index - legS) < 480
+            array.push(dotLabels, label.new(legS, high[bar_index - legS], "●", style=label.style_label_down, color=color.new(#0b0f17, 100), textcolor=colBear, size=size.small))
+            if array.size(dotLabels) > 12
+                label.delete(array.shift(dotLabels))
+        if inpShowPoi and inCalcWin
+            box obBx = box.new(obIdx, obT, bar_index + 12, obB, border_color=color.new(colBear, 45), bgcolor=color.new(colBear, 82), text="OF-OB", text_color=colBear, text_size=size.tiny, text_halign=text.align_right)
+            line invL = line.new(obIdx, obT, bar_index + 12, obT, color=colBear, style=line.style_dashed, width=1)
+            box fvgBx = box(na)
+            int szF = array.size(fvgTops)
+            if szF > 0
+                for z = szF - 1 to 0
+                    if array.get(fvgDirs, z) == -1 and not array.get(fvgMits, z) and array.get(fvgIdxs, z) >= obIdx
+                        float ft = math.min(array.get(fvgTops, z), obB)
+                        float fb = array.get(fvgBots, z)
+                        if ft > fb and ft >= obB - atr14 * 1.2
+                            fvgBx := box.new(obIdx, ft, bar_index + 12, fb, border_color=color.new(colFvg, 50), bgcolor=color.new(colFvg, 82), text="FVG", text_color=colFvg, text_size=size.tiny, text_halign=text.align_right)
+                            break
+            array.push(bearObBoxes, obBx)
+            array.push(bearFvgBoxes, fvgBx)
+            array.push(bearInvLines, invL)
+            array.push(bearObTops, obT)
+            array.push(bearObBots, obB)
+            array.push(bearObMit, false)
+            if array.size(bearObBoxes) > inpMaxZone + 1
+                box.delete(array.shift(bearObBoxes))
+                box oldFb = array.shift(bearFvgBoxes)
+                if not na(oldFb)
+                    box.delete(oldFb)
+                line.delete(array.shift(bearInvLines))
+                array.shift(bearObTops)
+                array.shift(bearObBots)
+                array.shift(bearObMit)
+        if not na(wavePocPx)
+            prevWavePoc := wavePocPx
+        waveStartIdx := legS
+        waveEndIdx   := bar_index
+        waveDir      := -1
+        [pOut, vhOut, vlOut, lLo, lHi] = f_build_wave_vp(waveStartIdx, waveEndIdx, -1)
+        if not na(pOut)
+            wavePocPx := pOut
+            waveVahPx := vhOut
+            waveValPx := vlOut
+            waveLvnLo := lLo
+            waveLvnHi := lHi
+
+// Dynamic Equilibrium 50% Line (Single Clean Line, Updated on Last Bar)
+var line  eqLine  = line(na)
+var label eqLabel = label(na)
+var line  preLine = line(na)
+var label preLbl  = label(na)
+
+float preBullPx = waveDir == 1 and not na(waveLvnHi) ? (waveLvnHi + atr14 * inpPrePad) : (array.size(bullObTops) > 0 ? array.get(bullObTops, array.size(bullObTops) - 1) + atr14 * inpPrePad : na)
+float preBearPx = waveDir == -1 and not na(waveLvnLo) ? (waveLvnLo - atr14 * inpPrePad) : (array.size(bearObBots) > 0 ? array.get(bearObBots, array.size(bearObBots) - 1) - atr14 * inpPrePad : na)
+
+if barstate.islast
+    if inpShowEq and not na(swingHi) and not na(swingLo) and swingHi > swingLo
+        float eqVal = (swingHi + swingLo) * 0.5
+        if not na(eqLine)
+            line.delete(eqLine)
+            label.delete(eqLabel)
+        eqLine  := line.new(math.max(0, bar_index - 65), eqVal, bar_index + 12, eqVal, color=color.new(#94a3b8, 40), style=line.style_solid, width=1)
+        eqLabel := label.new(bar_index + 12, eqVal, "Equilibrium", style=label.style_label_left, color=color.new(#0b0f17, 30), textcolor=#cbd5e1, size=size.tiny)
+    if inpShowPre
+        float activePre = waveDir == 1 ? preBullPx : (waveDir == -1 ? preBearPx : na)
+        if not na(preLine)
+            line.delete(preLine)
+            label.delete(preLbl)
+        if not na(activePre)
+            preLine := line.new(math.max(0, bar_index - 35), activePre, bar_index + 14, activePre, color=colPoc, style=line.style_dashed, width=1)
+            preLbl  := label.new(bar_index + 14, activePre, "🔔 Pre-Alert", style=label.style_label_left, color=color.new(#0b0f17, 20), textcolor=colPoc, size=size.tiny)
+
+// ─── 5. BIG VOLUME BUBBLES (SESSION-NORMALIZED RVOL + ABSORPTION RING) ─────
+float bodyRatio = math.abs(close - open) / barRng
+bool  isBigBub  = inpShowBub and inCalcWin and barstate.isconfirmed and rvolSess >= inpBubMult
+bool  bubBull   = isBigBub and barDelta >= 0
+bool  bubBear   = isBigBub and barDelta < 0
+bool  bubAbsorb = isBigBub and bodyRatio <= 0.38
+
+// Scaled circle bubbles directly on candle body/wick zone
+plotshape(bubBull and rvolSess < inpBubMult * 1.45, title="Big Buy Bubble (Normal)", style=shape.circle, location=location.belowbar, color=color.new(colBull, 28), size=size.tiny)
+plotshape(bubBull and rvolSess >= inpBubMult * 1.45, title="Big Buy Bubble (Large)", style=shape.circle, location=location.belowbar, color=color.new(colBull, 12), size=size.small)
+plotshape(bubBear and rvolSess < inpBubMult * 1.45, title="Big Sell Bubble (Normal)", style=shape.circle, location=location.abovebar, color=color.new(colBear, 28), size=size.tiny)
+plotshape(bubBear and rvolSess >= inpBubMult * 1.45, title="Big Sell Bubble (Large)", style=shape.circle, location=location.abovebar, color=color.new(colBear, 12), size=size.small)
+plotshape(bubAbsorb and barDelta >= 0, title="Bullish Absorption Ring", style=shape.ring, location=location.belowbar, color=colPoc, size=size.tiny)
+plotshape(bubAbsorb and barDelta < 0,  title="Bearish Absorption Ring", style=shape.ring, location=location.abovebar, color=colPoc, size=size.tiny)
+
+// ─── 6. VERIFIED A+ SIGNAL ENGINE & LIVE SL/TP BOX (0% REPAINT) ────────────
+bool sessRollBlk = inpShockGd and nyMod >= 1010 and nyMod <= 1090
+bool sessAutoWin = useNas ? (nyMod >= 480 and nyMod <= 750) : (barMin <= 5 ? (nyMod >= 480 and nyMod <= 750) : (nyMod >= 120 and nyMod <= 930))
+bool sessWin     = inpSession == "NY Prime (08:00-12:30 NY)" ? (nyMod >= 480 and nyMod <= 750) : (inpSession == "London + NY (02:00-15:30 NY)" ? (nyMod >= 120 and nyMod <= 930) : (inpSession == "24h (Trừ Rollover)" ? true : sessAutoWin))
+bool sessOk      = not sessRollBlk and sessWin
+
+bool shockOk  = not inpShockGd or (volRatio >= 0.55 and volRatio <= 2.40)
+int  htf1B    = barMin >= 60 ? bias4H : bias1H
+int  htf2B    = barMin >= 60 ? bias1D : bias4H
+bool mtfBull  = htf1B == 1 and htf2B >= 0 and sessCvd >= cvdEma
+bool mtfBear  = htf1B == -1 and htf2B <= 0 and sessCvd <= cvdEma
+
+// Pre-Alert Trigger Conditions (Native Alerts)
+var int lastPreB = -999
+var int lastPreS = -999
+bool preAlertBullTrig = barstate.isconfirmed and sessOk and htf1B >= 0 and not na(preBullPx) and (bar_index - lastPreB >= 15) and close[1] > preBullPx and low <= preBullPx and close > preBullPx - atr14 * 1.2
+bool preAlertBearTrig = barstate.isconfirmed and sessOk and htf1B <= 0 and not na(preBearPx) and (bar_index - lastPreS >= 15) and close[1] < preBearPx and high >= preBearPx and close < preBearPx + atr14 * 1.2
+if preAlertBullTrig
+    lastPreB := bar_index
+if preAlertBearTrig
+    lastPreS := bar_index
+
+// 8-bar Sweep Levels (computed globally)
+float prev8Lo = ta.lowest(low[1], 8)
+float prev8Hi = ta.highest(high[1], 8)
+float clvBar  = (close - low) / barRng
+float lwRatio = (math.min(open, close) - low) / barRng
+float uwRatio = (high - math.max(open, close)) / barRng
+bool  antiChs = barRng <= atr14 * 1.95
+
+bool bullSwp  = low < prev8Lo and close > prev8Lo and close > open and clvBar >= 0.55 and rvolSess >= 1.15
+bool bearSwp  = high > prev8Hi and close < prev8Hi and close < open and clvBar <= 0.45 and rvolSess >= 1.15
+
+// Check active unmitigated POI touch (OF-OB / FVG / Wave LVN)
+bool inBullPoi = false
+int szBo = array.size(bullObTops)
+if szBo > 0
+    for z = 0 to szBo - 1
+        if not array.get(bullObMit, z) and low <= array.get(bullObTops, z) + atr14 * 0.20 and close >= array.get(bullObBots, z)
+            inBullPoi := true
+            break
+if not inBullPoi and waveDir == 1 and not na(waveLvnHi) and not na(waveEndIdx) and bar_index > waveEndIdx + 1
+    if low <= waveLvnHi and close >= waveLvnLo - atr14 * 0.30
+        inBullPoi := true
+
+bool inBearPoi = false
+int szSo = array.size(bearObTops)
+if szSo > 0
+    for z = 0 to szSo - 1
+        if not array.get(bearObMit, z) and high >= array.get(bearObBots, z) - atr14 * 0.20 and close <= array.get(bearObTops, z)
+            inBearPoi := true
+            break
+if not inBearPoi and waveDir == -1 and not na(waveLvnLo) and not na(waveEndIdx) and bar_index > waveEndIdx + 1
+    if high >= waveLvnLo and close <= waveLvnHi + atr14 * 0.30
+        inBearPoi := true
+
+float maxRv2    = math.max(rvolSess, nz(rvolSess[1], 1.0))
+bool bullPoiAbs = antiChs and inBullPoi and maxRv2 >= 1.25 and close > open and clvBar >= 0.60 and (lwRatio >= 0.22 or low < low[1])
+bool bearPoiAbs = antiChs and inBearPoi and maxRv2 >= 1.25 and close < open and clvBar <= 0.40 and (uwRatio >= 0.22 or high > high[1])
+
+// Live Trade State & Strictly Avg RR Accounting
+var bool  trOpen   = false
+var int   trDir    = 0
+var float trEntry  = na
+var float trSl     = na
+var float trTp     = na
+var float trRisk   = na
+var bool  trBe     = false
+var bool  trPart   = false
+var float trBankR  = 0.0
+var float trRemW   = 1.0
+var box   liveTpBx = box(na)
+var box   liveSlBx = box(na)
+var line  liveEnLn = line(na)
+
+var int   stClosed = 0
+var int   stWins   = 0
+var int   stLosses = 0
+var float stSumW   = 0.0
+var float stSumL   = 0.0
+var float stNetR   = 0.0
+
+// Manage open trade conservatively (SL checked BEFORE TP!)
+if trOpen
+    bool hitSl = trDir == 1 ? (low <= trSl) : (high >= trSl)
+    bool hitTp = trDir == 1 ? (high >= trTp) : (low <= trTp)
+    if hitSl
+        float legR = trDir == 1 ? ((trSl - trEntry) / trRisk) : ((trEntry - trSl) / trRisk)
+        float pnlR = trBankR + trRemW * legR
+        stClosed += 1
+        stNetR   += pnlR
+        if pnlR > 0
+            stWins += 1
+            stSumW += pnlR
+        else if pnlR < 0
+            stLosses += 1
+            stSumL += math.abs(pnlR)
+        trOpen := false
+    else
+        if effExit == "Partial 50% @ 1.4R + Trail" and not trPart
+            float tp1 = trEntry + trDir * trRisk * 1.4
+            if (trDir == 1 and high >= tp1) or (trDir == -1 and low <= tp1)
+                trPart  := true
+                trBe    := true
+                trBankR += 0.5 * 1.4
+                trRemW  := 0.5
+                trSl    := trEntry
+        else if effExit == "Trail EMA20 (BE @ 1.3R)" and not trBe
+            float beT = trEntry + trDir * trRisk * 1.3
+            if (trDir == 1 and high >= beT) or (trDir == -1 and low <= beT)
+                trBe := true
+                trSl := trEntry
+        if hitTp
+            float legR = trDir == 1 ? ((trTp - trEntry) / trRisk) : ((trEntry - trTp) / trRisk)
+            float pnlR = trBankR + trRemW * legR
+            stClosed += 1
+            stNetR   += pnlR
+            if pnlR > 0
+                stWins += 1
+                stSumW += pnlR
+            else if pnlR < 0
+                stLosses += 1
+                stSumL += math.abs(pnlR)
+            trOpen := false
+        else if trBe and effExit != "Fixed 2.5R / Prev POC" and barstate.isconfirmed
+            float trlCand = trDir == 1 ? (ema20 - atr14 * 0.15) : (ema20 + atr14 * 0.15)
+            if (trDir == 1 and trlCand > trSl and trlCand < close) or (trDir == -1 and trlCand < trSl and trlCand > close)
+                trSl := trlCand
+
+    // Keep live boxes synced with moving SL / current bar
+    if trOpen and inpShowSig and not na(liveTpBx)
+        box.set_right(liveTpBx, bar_index + 4)
+        box.set_right(liveSlBx, bar_index + 4)
+        line.set_x2(liveEnLn, bar_index + 4)
+        if trDir == 1
+            box.set_bottom(liveSlBx, trSl)
+        else
+            box.set_top(liveSlBx, trSl)
+        if trBe
+            box.set_border_color(liveSlBx, colPoc)
+            box.set_bgcolor(liveSlBx, color.new(colPoc, 86))
+
+bool rawBuy  = not mapOnly and not trOpen and inCalcWin and barstate.isconfirmed and sessOk and shockOk and mtfBull and ((useNas or (useXau and barMin >= 15)) ? bullSwp : bullPoiAbs)
+bool rawSell = not mapOnly and not trOpen and inCalcWin and barstate.isconfirmed and sessOk and shockOk and mtfBear and ((useNas or (useXau and barMin >= 15)) ? bearSwp : bearPoiAbs)
+
+bool buySignal  = false
+bool sellSignal = false
+
+var array<label> sigLabels = array.new_label()
+var array<box>   trBoxes   = array.new_box()
+var array<line>  trLines   = array.new_line()
+
+if rawBuy or rawSell
+    int   sDir  = rawBuy ? 1 : -1
+    float enPx  = close
+    float slRaw = sDir == 1 ? math.min(math.min(low, low[1]) - atr14 * effSlPad, enPx - atr14 * effMinSl) : math.max(math.max(high, high[1]) + atr14 * effSlPad, enPx + atr14 * effMinSl)
+    float rkPx  = math.abs(enPx - slRaw)
+    if rkPx > atr14 * 0.20
+        float tpRaw = enPx + sDir * rkPx * (effExit == "Fixed 2.5R / Prev POC" ? 2.5 : 5.0)
+        if effExit == "Fixed 2.5R / Prev POC" and not na(prevWavePoc)
+            float pDistR = sDir == 1 ? ((prevWavePoc - enPx) / rkPx) : ((enPx - prevWavePoc) / rkPx)
+            if pDistR >= 1.6 and pDistR <= 4.0
+                tpRaw := prevWavePoc
+        trOpen  := true
+        trDir   := sDir
+        trEntry := enPx
+        trSl    := slRaw
+        trTp    := tpRaw
+        trRisk  := rkPx
+        trBe    := false
+        trPart  := false
+        trBankR := 0.0
+        trRemW  := 1.0
+        if sDir == 1
+            buySignal := true
+        else
+            sellSignal := true
+        if inpShowSig
+            string sTxt = (useNas or (useXau and barMin >= 15)) ? (sDir == 1 ? "▲ A+ SWP" : "▼ A+ SWP") : (sDir == 1 ? "▲ A+ OF-POI" : "▼ A+ OF-POI")
+            array.push(sigLabels, label.new(bar_index, sDir == 1 ? low - atr14 * 0.35 : high + atr14 * 0.35, sTxt, style=sDir == 1 ? label.style_label_up : label.style_label_down, color=sDir == 1 ? colBull : colBear, textcolor=#0b0f17, size=size.tiny))
+            liveTpBx := box.new(bar_index, sDir == 1 ? tpRaw : enPx, bar_index + 5, sDir == 1 ? enPx : tpRaw, border_color=color.new(colBull, 45), bgcolor=color.new(colBull, 86))
+            liveSlBx := box.new(bar_index, sDir == 1 ? enPx : slRaw, bar_index + 5, sDir == 1 ? slRaw : enPx, border_color=color.new(colBear, 45), bgcolor=color.new(colBear, 86))
+            liveEnLn := line.new(bar_index, enPx, bar_index + 5, enPx, color=#f8fafc, width=1)
+            array.push(trBoxes, liveTpBx)
+            array.push(trBoxes, liveSlBx)
+            array.push(trLines, liveEnLn)
+            if array.size(sigLabels) > 25
+                label.delete(array.shift(sigLabels))
+            while array.size(trBoxes) > 40
+                box.delete(array.shift(trBoxes))
+            if array.size(trLines) > 25
+                line.delete(array.shift(trLines))
+
+// ─── 7. MINIMALIST TOP-RIGHT MTF BIAS MATRIX (ẢNH 1) + BOTTOM-LEFT HUD ─────
+var table mtfTbl = table.new(position.top_right, 2, 4, bgcolor=color.new(#0b0f17, 25), border_width=0, frame_width=1, frame_color=color.new(#334155, 65))
+var table hudTbl = table.new(position.bottom_left, 2, 5, bgcolor=color.new(#0b0f17, 18), border_width=0, frame_width=1, frame_color=color.new(#334155, 55))
+
+f_bias_txt(int b) =>
+    b == 1 ? "BULLISH" : (b == -1 ? "BEARISH" : "NEUTRAL")
+
+f_bias_col(int b) =>
+    b == 1 ? colBull : (b == -1 ? colBear : #94a3b8)
+
+if barstate.islast
+    if inpShowMtf
+        table.cell(mtfTbl, 0, 0, "15", text_color=#94a3b8, text_size=size.small, text_halign=text.align_left)
+        table.cell(mtfTbl, 1, 0, f_bias_txt(bias15m), text_color=f_bias_col(bias15m), text_size=size.small, text_halign=text.align_right)
+        table.cell(mtfTbl, 0, 1, "1H", text_color=#94a3b8, text_size=size.small, text_halign=text.align_left)
+        table.cell(mtfTbl, 1, 1, f_bias_txt(bias1H),  text_color=f_bias_col(bias1H),  text_size=size.small, text_halign=text.align_right)
+        table.cell(mtfTbl, 0, 2, "4H", text_color=#94a3b8, text_size=size.small, text_halign=text.align_left)
+        table.cell(mtfTbl, 1, 2, f_bias_txt(bias4H),  text_color=f_bias_col(bias4H),  text_size=size.small, text_halign=text.align_right)
+        table.cell(mtfTbl, 0, 3, "1D", text_color=#94a3b8, text_size=size.small, text_halign=text.align_left)
+        table.cell(mtfTbl, 1, 3, f_bias_txt(bias1D),  text_color=f_bias_col(bias1D),  text_size=size.small, text_halign=text.align_right)
+    if inpShowHud
+        float wrPct = stClosed > 0 ? (stWins * 100.0 / stClosed) : 0.0
+        float avgW  = stWins > 0 ? (stSumW / stWins) : 0.0
+        float avgL  = stLosses > 0 ? (stSumL / stLosses) : 1.0
+        float avgRr = stLosses > 0 and avgL > 0 ? (avgW / avgL) : avgW
+        float pfVal = stSumL > 0 ? (stSumW / stSumL) : (stSumW > 0 ? 9.99 : 0.0)
+        string modeStr = mapOnly ? "FX Map Only (Signals OFF)" : (useNas ? "NAS100 NY Sweep (SL>=1.0 ATR)" : "XAUUSD " + (barMin >= 15 ? "Sweep-Absorb" : "NY POI-Absorb"))
+        string dltStr  = hasLtf ? "LTF 1m Intrabar" : "Proxy 70/30 Body+CLV"
+        table.cell(hudTbl, 0, 0, "SMC × FABIO OF PRO", text_color=#f8fafc, text_size=size.tiny, text_halign=text.align_left)
+        table.cell(hudTbl, 1, 0, modeStr, text_color=colBull, text_size=size.tiny, text_halign=text.align_right)
+        table.cell(hudTbl, 0, 1, "Delta Engine", text_color=#94a3b8, text_size=size.tiny, text_halign=text.align_left)
+        table.cell(hudTbl, 1, 1, dltStr, text_color=#cbd5e1, text_size=size.tiny, text_halign=text.align_right)
+        table.cell(hudTbl, 0, 2, "Session CVD", text_color=#94a3b8, text_size=size.tiny, text_halign=text.align_left)
+        table.cell(hudTbl, 1, 2, (sessCvd >= 0 ? "+" : "") + str.tostring(math.round(sessCvd)) + (sessCvd >= cvdEma ? " ▲ BUY" : " ▼ SELL"), text_color=sessCvd >= cvdEma ? colBull : colBear, text_size=size.tiny, text_halign=text.align_right)
+        table.cell(hudTbl, 0, 3, "Stats (Avg RR)", text_color=#94a3b8, text_size=size.tiny, text_halign=text.align_left)
+        table.cell(hudTbl, 1, 3, "N=" + str.tostring(stClosed) + " | WR=" + str.tostring(wrPct, "0.0") + "% | AvgRR=" + str.tostring(avgRr, "0.00") + "x", text_color=#f8fafc, text_size=size.tiny, text_halign=text.align_right)
+        table.cell(hudTbl, 0, 4, "PF / Net R", text_color=#94a3b8, text_size=size.tiny, text_halign=text.align_left)
+        table.cell(hudTbl, 1, 4, "PF=" + str.tostring(pfVal, "0.00") + " | Net=" + (stNetR >= 0 ? "+" : "") + str.tostring(stNetR, "0.0") + "R", text_color=stNetR >= 0 ? colBull : colBear, text_size=size.tiny, text_halign=text.align_right)
+
+// ─── 8. NATIVE TRADINGVIEW ALERTS ──────────────────────────────────────────
+alertcondition(preAlertBullTrig, title="🔔 Pre-Alert: Approaching Bull LVN/OB", message="SMC×Fabio OF Pro: Giá sắp chạm vùng Cầu LVN/OF-OB trên {{ticker}} ({{interval}}) — Chuẩn bị quan sát hấp thụ dòng tiền!")
+alertcondition(preAlertBearTrig, title="🔔 Pre-Alert: Approaching Bear LVN/OB", message="SMC×Fabio OF Pro: Giá sắp chạm vùng Cung LVN/OF-OB trên {{ticker}} ({{interval}}) — Chuẩn bị quan sát hấp thụ dòng tiền!")
+alertcondition(buySignal,        title="▲ A+ BUY Signal Confirmed", message="SMC×Fabio OF Pro: Kèo A+ BUY xác nhận đóng nến (0% Repaint) trên {{ticker}} ({{interval}})!")
+alertcondition(sellSignal,       title="▼ A+ SELL Signal Confirmed", message="SMC×Fabio OF Pro: Kèo A+ SELL xác nhận đóng nến (0% Repaint) trên {{ticker}} ({{interval}})!")

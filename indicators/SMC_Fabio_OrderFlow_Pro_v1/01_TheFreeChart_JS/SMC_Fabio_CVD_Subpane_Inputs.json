@@ -1,0 +1,77 @@
+[
+  {
+    "id": "tzShiftHours",
+    "name": "Bù Múi Giờ Feed (0 = Pure UTC)",
+    "type": "int",
+    "defval": 0
+  },
+  {
+    "id": "resetMode",
+    "name": "Chu kỳ Reset CVD",
+    "type": "select",
+    "defval": "Phiên Ngày NY (18:00 NY)",
+    "options": [
+      "Phiên Ngày NY (18:00 NY)",
+      "Phiên Mỹ (08:00 NY)",
+      "Không Reset (Tích lũy liên tục)"
+    ]
+  },
+  {
+    "id": "emaLen",
+    "name": "Chu kỳ EMA làm mượt CVD",
+    "type": "int",
+    "defval": 9
+  },
+  {
+    "id": "divLookback",
+    "name": "Số nến quét Phân Kỳ / Hấp Thụ CVD",
+    "type": "int",
+    "defval": 10
+  },
+  {
+    "id": "showDeltaHist",
+    "name": "Hiện Cột Delta Từng Nến",
+    "type": "bool",
+    "defval": true
+  },
+  {
+    "id": "showCvdEma",
+    "name": "Hiện Đường EMA Tín Hiệu CVD",
+    "type": "bool",
+    "defval": true
+  },
+  {
+    "id": "showDivergence",
+    "name": "Đánh Dấu Phân Kỳ Hấp Thụ (CVD Absorption)",
+    "type": "bool",
+    "defval": true
+  },
+  {
+    "id": "colBull",
+    "name": "Màu CVD / Delta Mua Chủ Động",
+    "type": "color",
+    "tab": "style",
+    "defval": "#14b8a6"
+  },
+  {
+    "id": "colBear",
+    "name": "Màu CVD / Delta Bán Chủ Động",
+    "type": "color",
+    "tab": "style",
+    "defval": "#ef5350"
+  },
+  {
+    "id": "colEma",
+    "name": "Màu Đường EMA CVD",
+    "type": "color",
+    "tab": "style",
+    "defval": "#f59e0b"
+  },
+  {
+    "id": "colZero",
+    "name": "Màu Đường 0 Nét Đứt",
+    "type": "color",
+    "tab": "style",
+    "defval": "#94a3b8"
+  }
+]
