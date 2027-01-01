@@ -662,13 +662,24 @@ void UpdateEquityMetrics(double &curDailyDd, double &curTotalDd)
 
    double eq = AccountInfoDouble(ACCOUNT_EQUITY);
    double botEq = MathMax(1.0, g_BotStartAlloc + g_BotRealizedPnl + CalcBotFloatingPnl());
-   if(g_PeakEquity <= 0.0 || eq > g_PeakEquity) g_PeakEquity = eq;
+   if(eq > 0.0 && (g_PeakEquity <= 0.0 || eq > g_PeakEquity))
+   {
+      g_PeakEquity = eq;
+      if(!MQLInfoInteger(MQL_TESTER))
+         GlobalVariableSet(StringFormat("BFX_EQPK_%I64d_%I64u", AccountInfoInteger(ACCOUNT_LOGIN), InpMagicNumber), g_PeakEquity);
+   }
    if(g_BotPeakEq <= 0.0 || botEq > g_BotPeakEq) g_BotPeakEq = botEq;
-   if(dayKey != g_TrackGmtDay)
+   if(dayKey != g_TrackGmtDay && eq > 0.0)
    {
       g_TrackGmtDay    = dayKey;
       g_DayStartEquity = eq;
       g_BotDayStartEq  = botEq;
+      if(!MQLInfoInteger(MQL_TESTER))
+      {
+         long _lg = AccountInfoInteger(ACCOUNT_LOGIN);
+         GlobalVariableSet(StringFormat("BFX_EQDY_%I64d_%I64u", _lg, InpMagicNumber), g_DayStartEquity);
+         GlobalVariableSet(StringFormat("BFX_EQDK_%I64d_%I64u", _lg, InpMagicNumber), (double)dayKey);
+      }
    }
    if(InpUseCustomCapital && InpDdOnAllocatedCap)
    {
@@ -1251,25 +1262,30 @@ int OnInit()
    g_UnitSize    = DetectUnitSize(_Symbol);
    g_PanelPrefix = StringFormat("BFX7_%I64u_", InpMagicNumber);
 
-   double _curEq    = AccountInfoDouble(ACCOUNT_EQUITY);
-   string _gvPk     = StringFormat("BFX_EQPK_%I64d_%I64u", AccountInfoInteger(ACCOUNT_LOGIN), InpMagicNumber);
-   string _gvDy     = StringFormat("BFX_EQDY_%I64d_%I64u", AccountInfoInteger(ACCOUNT_LOGIN), InpMagicNumber);
-   string _gvDk     = StringFormat("BFX_EQDK_%I64d_%I64u", AccountInfoInteger(ACCOUNT_LOGIN), InpMagicNumber);
+   double _curEq    = MathMax(AccountInfoDouble(ACCOUNT_EQUITY), AccountInfoDouble(ACCOUNT_BALANCE));
+   long   _accLogin = AccountInfoInteger(ACCOUNT_LOGIN);
+   string _gvPk     = StringFormat("BFX_EQPK_%I64d_%I64u", _accLogin, InpMagicNumber);
+   string _gvDy     = StringFormat("BFX_EQDY_%I64d_%I64u", _accLogin, InpMagicNumber);
+   string _gvDk     = StringFormat("BFX_EQDK_%I64d_%I64u", _accLogin, InpMagicNumber);
    MqlDateTime _gmt0; TimeToStruct(TimeGMT(), _gmt0);
    int _todayKey    = _gmt0.year * 10000 + _gmt0.mon * 100 + _gmt0.day;
-   if(!MQLInfoInteger(MQL_TESTER) && GlobalVariableCheck(_gvPk))
-      g_PeakEquity = MathMax(_curEq, GlobalVariableGet(_gvPk));
+   double _savedPk  = (!MQLInfoInteger(MQL_TESTER) && GlobalVariableCheck(_gvPk)) ? GlobalVariableGet(_gvPk) : 0.0;
+   g_PeakEquity     = (_savedPk > 0.0) ? MathMax(_curEq, _savedPk) : _curEq;
+   double _savedDy  = (!MQLInfoInteger(MQL_TESTER) && GlobalVariableCheck(_gvDk) && (int)GlobalVariableGet(_gvDk) == _todayKey && GlobalVariableCheck(_gvDy)) ? GlobalVariableGet(_gvDy) : 0.0;
+   if(_savedDy > 0.0)
+   {
+      g_DayStartEquity = _savedDy;
+      g_TrackGmtDay    = _todayKey;
+   }
    else
-      g_PeakEquity = _curEq;
-   if(!MQLInfoInteger(MQL_TESTER) && GlobalVariableCheck(_gvDk) && (int)GlobalVariableGet(_gvDk) == _todayKey && GlobalVariableCheck(_gvDy))
-      g_DayStartEquity = GlobalVariableGet(_gvDy);
-   else
+   {
       g_DayStartEquity = _curEq;
+      if(_curEq > 0.0) g_TrackGmtDay = _todayKey;
+   }
    if(!MQLInfoInteger(MQL_TESTER))
    {
-      GlobalVariableSet(_gvPk, g_PeakEquity);
-      GlobalVariableSet(_gvDy, g_DayStartEquity);
-      GlobalVariableSet(_gvDk, (double)_todayKey);
+      if(g_PeakEquity > 0.0)     GlobalVariableSet(_gvPk, g_PeakEquity);
+      if(g_DayStartEquity > 0.0) { GlobalVariableSet(_gvDy, g_DayStartEquity); GlobalVariableSet(_gvDk, (double)_todayKey); }
    }
    g_BotStartAlloc  = GetEffectiveCapitalUSD();
    g_BotPeakEq      = g_BotStartAlloc;

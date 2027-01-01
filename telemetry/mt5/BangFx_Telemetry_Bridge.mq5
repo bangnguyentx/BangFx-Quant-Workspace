@@ -169,14 +169,15 @@ double CalcRiskMoney(string sym, double vol, double openPx, double slPx)
 
 void SnapshotInitialRisks()
 {
+   long login = AccountInfoInteger(ACCOUNT_LOGIN);
    int total = PositionsTotal();
    for(int i = 0; i < total; i++)
    {
       ulong ticket = PositionGetTicket(i);
       if(ticket == 0 || !PositionSelectByTicket(ticket)) continue;
       ulong posId = (ulong)PositionGetInteger(POSITION_IDENTIFIER);
-      string gvName = StringFormat("BFX_RK_%I64u", posId);
-      if(GlobalVariableCheck(gvName)) continue; // Already captured initial SL risk!
+      string gvName = StringFormat("BFX_RK_%I64d_%I64u", login, posId);
+      if(GlobalVariableCheck(gvName) && GlobalVariableGet(gvName) > 0.0) continue; // Already captured initial SL risk!
       string sym = PositionGetString(POSITION_SYMBOL);
       double vol = PositionGetDouble(POSITION_VOLUME);
       double op  = PositionGetDouble(POSITION_PRICE_OPEN);
@@ -194,6 +195,7 @@ void UpdateEquityTrackers(double &dailyPnl, double &dailyDdPct, double &maxDdPct
 {
    double bal = AccountInfoDouble(ACCOUNT_BALANCE);
    double eq  = AccountInfoDouble(ACCOUNT_EQUITY);
+   double baseEq = MathMax(bal, eq);
    MqlDateTime gmt;
    TimeToStruct(TimeGMT(), gmt);
    int dk = gmt.year * 10000 + gmt.mon * 100 + gmt.day;
@@ -204,34 +206,46 @@ void UpdateEquityTrackers(double &dailyPnl, double &dailyDdPct, double &maxDdPct
    string gvDayEq  = StringFormat("BFX_DE_%I64d", login);
 
    if(g_peakEquity <= 0.0)
-      g_peakEquity = GlobalVariableCheck(gvPeak) ? GlobalVariableGet(gvPeak) : MathMax(bal, eq);
-   if(eq > g_peakEquity)
+   {
+      double gvPkVal = GlobalVariableCheck(gvPeak) ? GlobalVariableGet(gvPeak) : 0.0;
+      g_peakEquity = (gvPkVal > 0.0) ? MathMax(gvPkVal, baseEq) : baseEq;
+   }
+   if(eq > g_peakEquity && eq > 0.0)
    {
       g_peakEquity = eq;
+      GlobalVariableSet(gvPeak, g_peakEquity);
+   }
+   else if(g_peakEquity > 0.0 && (!GlobalVariableCheck(gvPeak) || GlobalVariableGet(gvPeak) <= 0.0))
+   {
       GlobalVariableSet(gvPeak, g_peakEquity);
    }
 
    if(g_curUtcDayKey < 0 && GlobalVariableCheck(gvDayKey) && (int)GlobalVariableGet(gvDayKey) == dk && GlobalVariableCheck(gvDayEq))
    {
-      g_curUtcDayKey   = dk;
-      g_dayStartEquity = GlobalVariableGet(gvDayEq);
+      double gvDyVal = GlobalVariableGet(gvDayEq);
+      if(gvDyVal > 0.0)
+      {
+         g_curUtcDayKey   = dk;
+         g_dayStartEquity = gvDyVal;
+      }
    }
-   else if(dk != g_curUtcDayKey)
+   if(dk != g_curUtcDayKey && baseEq > 0.0)
    {
       g_curUtcDayKey   = dk;
-      g_dayStartEquity = MathMax(bal, eq);
+      g_dayStartEquity = baseEq;
       GlobalVariableSet(gvDayKey, (double)dk);
       GlobalVariableSet(gvDayEq, g_dayStartEquity);
    }
-   if(g_dayStartEquity <= 0.0)
+   if(g_dayStartEquity <= 0.0 && baseEq > 0.0)
    {
-      g_dayStartEquity = MathMax(bal, eq);
+      g_dayStartEquity = baseEq;
+      GlobalVariableSet(gvDayKey, (double)dk);
       GlobalVariableSet(gvDayEq, g_dayStartEquity);
    }
 
-   dailyPnl   = eq - g_dayStartEquity;
+   dailyPnl   = (g_dayStartEquity > 0.0 && eq > 0.0) ? (eq - g_dayStartEquity) : 0.0;
    dailyDdPct = (dailyPnl < 0.0 && g_dayStartEquity > 0.0) ? (-dailyPnl / g_dayStartEquity * 100.0) : 0.0;
-   maxDdPct   = (g_peakEquity > 0.0 && eq < g_peakEquity)  ? ((g_peakEquity - eq) / g_peakEquity * 100.0) : 0.0;
+   maxDdPct   = (g_peakEquity > 0.0 && eq > 0.0 && eq < g_peakEquity) ? ((g_peakEquity - eq) / g_peakEquity * 100.0) : 0.0;
 }
 
 //+------------------------------------------------------------------+
@@ -463,13 +477,17 @@ void SyncClosedTrades(int lookbackDays)
       // Exact R-Multiple: Priority 1 = Live-captured initial risk (before BE/Trail!), Priority 2 = IN-order SL
       double initRisk = 0.0;
       string rSrc = "NONE";
-      string gvName = StringFormat("BFX_RK_%I64u", aggs[i].posId);
+      string gvName = StringFormat("BFX_RK_%I64d_%I64u", AccountInfoInteger(ACCOUNT_LOGIN), aggs[i].posId);
       if(GlobalVariableCheck(gvName))
       {
-         initRisk = GlobalVariableGet(gvName);
-         rSrc = "LIVE_CAPTURED";
+         double gvRk = GlobalVariableGet(gvName);
+         if(gvRk > 0.0)
+         {
+            initRisk = gvRk;
+            rSrc = "LIVE_CAPTURED";
+         }
       }
-      else if(aggs[i].inOrderSl > 0.0)
+      if(initRisk <= 0.0 && aggs[i].inOrderSl > 0.0)
       {
          initRisk = CalcRiskMoney(aggs[i].symbol, aggs[i].openVol, aggs[i].openPrice, aggs[i].inOrderSl);
          rSrc = "IN_ORDER_SL";
@@ -517,7 +535,7 @@ void SyncClosedTrades(int lookbackDays)
       {
          if(!aggs[i].hasIn || !aggs[i].hasOut) continue;
          if(aggs[i].closedVol + 1e-6 < aggs[i].openVol) continue;
-         string gvName = StringFormat("BFX_RK_%I64u", aggs[i].posId);
+         string gvName = StringFormat("BFX_RK_%I64d_%I64u", AccountInfoInteger(ACCOUNT_LOGIN), aggs[i].posId);
          if(GlobalVariableCheck(gvName)) GlobalVariableDel(gvName);
       }
       g_backfillCompleted = true;

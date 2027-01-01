@@ -181,6 +181,8 @@ def main() -> int:
                                 z_errs.append(f"BRIDGE_OUT_OF_SYNC: {rel}")
                             if "GetBrokerGmtOffsetSec" not in txt or "14.0 * 3600.0" not in txt:
                                 z_errs.append(f"BRIDGE_MISSING_DST_GUARD: {rel}")
+                            if "BFX_RK_%I64d_%I64u" not in txt or "BFX_PK_%I64d" not in txt or "gvDyVal > 0.0" not in txt:
+                                z_errs.append(f"BRIDGE_MISSING_GV_GUARD_OR_LOGIN_SCOPE: {rel}")
                         elif not is_indicator:
                             # Trading EA checks
                             if "GetBrokerGmtOffsetSec" not in txt or ("14.0 * 3600.0" not in txt and "50400" not in txt):
@@ -189,6 +191,8 @@ def main() -> int:
                                 z_errs.append(f"EA_MISSING_SET_FILLING: {rel}")
                             if "ResolveFillingMode(_Symbol)" not in txt:
                                 z_errs.append(f"EA_MISSING_RESOLVE_FILLING: {rel}")
+                            if "SYMBOL_FILLING_FOK) != 0) return ORDER_FILLING_FOK;" not in txt or "SYMBOL_FILLING_IOC) != 0) return ORDER_FILLING_IOC;" not in txt:
+                                z_errs.append(f"EA_BAD_FILLING_BITMASK: {rel}")
 
                             m = re.search(r"input\s+(?:ulong|long|int)\s+(?:InpMagicNumber|inpMagicNumber)\s*=\s*(\d+)", txt)
                             if m:
@@ -202,6 +206,8 @@ def main() -> int:
                                     if rm and float(rm.group(1)) > 0.30 + 1e-9:
                                         z_errs.append(f"M92023_SOLO_RISK_TOO_HIGH({rm.group(1)}): {rel}")
                                 if mag in canon_hashes:
+                                    if "BFX_EQPK_%I64d_%I64u" not in txt or "_savedDy > 0.0" not in txt or "g_TrackGmtDay    = _todayKey;" not in txt:
+                                        z_errs.append(f"EA_MISSING_GV_GUARD_OR_DAY_RESTORE(M{mag}): {rel}")
                                     if normalize_mq5_for_logic_hash(txt) != canon_hashes[mag]:
                                         z_errs.append(f"LOGIC_DRIFT_VS_BOTS_SRC(M{mag}): {rel}")
 
