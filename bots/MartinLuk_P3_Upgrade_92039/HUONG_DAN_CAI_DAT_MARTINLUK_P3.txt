@@ -6,7 +6,7 @@ Moc Magic Number ke tiep cho cac nghien cuu sau: 92048+
 
 1. SO DO 12 THU MUC TRONG FILE ZIP `MartinLuk_P3_AllCombos_ReadyToRun_MT5.zip`
 -----------------------------------------------------------------------------
-- 00_Report_And_Parity_Logs/               : Bao cao HTML (da chuan hoa +-15%, dung Avg RR, 0 Max RR), Summary CSV, 9 TradeLog CSV & huong dan nay.
+- 00_Report_And_Parity_Logs/               : Bao cao HTML (da chuan hoa +-15%, dung Avg RR, chuan Avg RR), Summary CSV, 9 TradeLog CSV & huong dan nay.
 - 01_Single_P3_Bots_92039_92047/           : 9 bot P3 ban goc Solo Risk (tach san 01_Prop_Elite & 02_Personal_Growth).
 - 02_Combo_OLD_ML_MASTER_9_PROP_R0.18/     : 9 bot Martin Luk cu (92023-92034, 100% PASS +-15%) khoa san Risk 0.18%.
 - 03_Combo_NEW_P3_PROP_SAFE_R0.14/         : 6 bot P3 Prop (92039-92044) khoa san Risk 0.14% (MaxDD -4.04%, MC 0.00%).

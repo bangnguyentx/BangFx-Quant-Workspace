@@ -125,9 +125,32 @@ string EscapeJson(string s)
    return s;
 }
 
+string SanitizeUidPart(string s)
+{
+   string out = s;
+   StringReplace(out, " ", "_");
+   StringReplace(out, "/", "_");
+   StringReplace(out, "\\", "_");
+   StringReplace(out, ":", "_");
+   StringReplace(out, "?", "_");
+   StringReplace(out, "&", "_");
+   StringReplace(out, "\"", "");
+   return out;
+}
+
 string AccountUid()
 {
-   return StringFormat("%I64d_%s", AccountInfoInteger(ACCOUNT_LOGIN), EscapeJson(AccountInfoString(ACCOUNT_SERVER)));
+   return StringFormat("%I64d_%s", AccountInfoInteger(ACCOUNT_LOGIN), SanitizeUidPart(AccountInfoString(ACCOUNT_SERVER)));
+}
+
+string CleanBaseUrl(string raw)
+{
+   string u = raw;
+   StringTrimLeft(u);
+   StringTrimRight(u);
+   while(StringLen(u) > 0 && StringSubstr(u, StringLen(u) - 1, 1) == "/")
+      u = StringSubstr(u, 0, StringLen(u) - 1);
+   return u;
 }
 
 //+------------------------------------------------------------------+
@@ -137,7 +160,8 @@ double CalcRiskMoney(string sym, double vol, double openPx, double slPx)
 {
    if(slPx <= 0.0 || vol <= 0.0 || openPx <= 0.0) return 0.0;
    double tickSz  = SymbolInfoDouble(sym, SYMBOL_TRADE_TICK_SIZE);
-   double tickVal = SymbolInfoDouble(sym, SYMBOL_TRADE_TICK_VALUE);
+   double tickVal = SymbolInfoDouble(sym, SYMBOL_TRADE_TICK_VALUE_LOSS);
+   if(tickVal <= 0.0) tickVal = SymbolInfoDouble(sym, SYMBOL_TRADE_TICK_VALUE);
    if(tickSz <= 0.0 || tickVal <= 0.0) return 0.0;
    double dist = MathAbs(openPx - slPx);
    return (dist / tickSz) * tickVal * vol;
@@ -164,7 +188,7 @@ void SnapshotInitialRisks()
 }
 
 //+------------------------------------------------------------------+
-//| Track Daily & Peak Drawdown Safely                               |
+//| Track Daily & Peak Drawdown Safely (Persisted Across VPS Reboot) |
 //+------------------------------------------------------------------+
 void UpdateEquityTrackers(double &dailyPnl, double &dailyDdPct, double &maxDdPct)
 {
@@ -174,7 +198,11 @@ void UpdateEquityTrackers(double &dailyPnl, double &dailyDdPct, double &maxDdPct
    TimeToStruct(TimeGMT(), gmt);
    int dk = gmt.year * 10000 + gmt.mon * 100 + gmt.day;
 
-   string gvPeak = StringFormat("BFX_PK_%I64d", AccountInfoInteger(ACCOUNT_LOGIN));
+   long login = AccountInfoInteger(ACCOUNT_LOGIN);
+   string gvPeak   = StringFormat("BFX_PK_%I64d", login);
+   string gvDayKey = StringFormat("BFX_DK_%I64d", login);
+   string gvDayEq  = StringFormat("BFX_DE_%I64d", login);
+
    if(g_peakEquity <= 0.0)
       g_peakEquity = GlobalVariableCheck(gvPeak) ? GlobalVariableGet(gvPeak) : MathMax(bal, eq);
    if(eq > g_peakEquity)
@@ -183,12 +211,23 @@ void UpdateEquityTrackers(double &dailyPnl, double &dailyDdPct, double &maxDdPct
       GlobalVariableSet(gvPeak, g_peakEquity);
    }
 
-   if(dk != g_curUtcDayKey)
+   if(g_curUtcDayKey < 0 && GlobalVariableCheck(gvDayKey) && (int)GlobalVariableGet(gvDayKey) == dk && GlobalVariableCheck(gvDayEq))
    {
-      g_curUtcDayKey = dk;
-      g_dayStartEquity = MathMax(bal, eq);
+      g_curUtcDayKey   = dk;
+      g_dayStartEquity = GlobalVariableGet(gvDayEq);
    }
-   if(g_dayStartEquity <= 0.0) g_dayStartEquity = MathMax(bal, eq);
+   else if(dk != g_curUtcDayKey)
+   {
+      g_curUtcDayKey   = dk;
+      g_dayStartEquity = MathMax(bal, eq);
+      GlobalVariableSet(gvDayKey, (double)dk);
+      GlobalVariableSet(gvDayEq, g_dayStartEquity);
+   }
+   if(g_dayStartEquity <= 0.0)
+   {
+      g_dayStartEquity = MathMax(bal, eq);
+      GlobalVariableSet(gvDayEq, g_dayStartEquity);
+   }
 
    dailyPnl   = eq - g_dayStartEquity;
    dailyDdPct = (dailyPnl < 0.0 && g_dayStartEquity > 0.0) ? (-dailyPnl / g_dayStartEquity * 100.0) : 0.0;
@@ -201,13 +240,14 @@ void UpdateEquityTrackers(double &dailyPnl, double &dailyDdPct, double &maxDdPct
 bool PostJson(string endpoint, string jsonBody)
 {
    if(TimeGMT() < g_nextRetryAllowed) return false;
-   if(StringFind(InpApiBaseUrl, "YOUR_SUBDOMAIN") >= 0)
+   string baseUrl = CleanBaseUrl(InpApiBaseUrl);
+   if(StringLen(baseUrl) < 10 || StringFind(baseUrl, "YOUR_SUBDOMAIN") >= 0)
    {
       g_lastHttpStatus = "CONFIG_NEEDED (Set InpApiBaseUrl)";
       return false;
    }
 
-   string url = InpApiBaseUrl + endpoint;
+   string url = baseUrl + endpoint;
    string headers = "Content-Type: application/json\r\n"
                   + "X-API-Key: " + InpApiKey + "\r\n"
                   + "Authorization: Bearer " + InpApiKey + "\r\n";
@@ -472,6 +512,14 @@ void SyncClosedTrades(int lookbackDays)
 
    if(allOk)
    {
+      // Clean up GlobalVariables for fully closed & synced positions to avoid unbounded GV accumulation
+      for(int i = 0; i < totalAgg; i++)
+      {
+         if(!aggs[i].hasIn || !aggs[i].hasOut) continue;
+         if(aggs[i].closedVol + 1e-6 < aggs[i].openVol) continue;
+         string gvName = StringFormat("BFX_RK_%I64u", aggs[i].posId);
+         if(GlobalVariableCheck(gvName)) GlobalVariableDel(gvName);
+      }
       g_backfillCompleted = true;
       g_dirtyClosedTrades = false;
       g_lastClosedSyncUtc = TimeGMT();
@@ -485,7 +533,7 @@ void UpdateStatusHud()
 {
    if(!InpShowStatusHud || MQLInfoInteger(MQL_TESTER)) return;
    string txt = StringFormat(
-      "BangFx Telemetry Bridge v1.0 (Passive Monitor)\n"
+      "BangFx Telemetry Bridge v1.1 (Passive Monitor)\n"
       "Account : %s (%s)\n"
       "Status  : %s\n"
       "Synced  : %d trades | Backfill: %s\n"
@@ -533,6 +581,11 @@ void OnTradeTransaction(const MqlTradeTransaction &trans, const MqlTradeRequest 
    {
       SnapshotInitialRisks();
       g_dirtyClosedTrades = true;
+   }
+   else if(trans.type == TRADE_TRANSACTION_POSITION || trans.type == TRADE_TRANSACTION_ORDER_UPDATE)
+   {
+      // Catch EAs that attach SL right after market entry fill
+      SnapshotInitialRisks();
    }
 }
 //+------------------------------------------------------------------+

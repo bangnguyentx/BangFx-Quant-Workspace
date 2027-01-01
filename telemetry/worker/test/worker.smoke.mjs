@@ -210,4 +210,52 @@ assert.equal(accs.body.accounts[0].closed_count, 2);
 const pos = await call("/api/positions?account_id=MT5_1001");
 assert.equal(pos.body.positions.length, 1);
 
+// 6. Verify broker symbol suffix normalization (XAUUSDm -> XAUUSD, US100.cash -> NAS100) + double-slash tolerance
+const hb2 = await call("//api/ingest/heartbeat", {
+  method: "POST",
+  headers: { "Content-Type": "application/json", "X-API-Key": env.INGEST_API_KEY },
+  body: JSON.stringify({
+    account_id: "MT5_1001",
+    balance: 100500,
+    equity: 100500,
+    open_positions: [{
+      position_id: "POS_SFX",
+      magic_number: 92040,
+      symbol: "US100.cash",
+      direction: "BUY",
+      volume: 1.0,
+      open_time_utc: "2026-12-28T14:00:00Z",
+      open_price: 21500,
+      current_price: 21520,
+      sl: 21450,
+      tp: 21900,
+    }],
+  }),
+});
+assert.equal(hb2.status, 200);
+const pos2 = await call("/api/positions?account_id=MT5_1001");
+assert.equal(pos2.body.positions[0].symbol, "NAS100");
+
+// 7. Verify REQUIRE_READ_AUTH = "true" & Cloudflare Preview + localhost CORS
+const authEnv = {
+  ...env,
+  REQUIRE_READ_AUTH: "true",
+  ALLOWED_ORIGIN: "https://bangfx-quant-workspace.pages.dev",
+};
+const hAuthRes = await worker.fetch(new Request("https://worker.test/api/health", {
+  headers: { Origin: "https://preview123.bangfx-quant-workspace.pages.dev" },
+}), authEnv);
+const hAuthBody = await hAuthRes.json();
+assert.equal(hAuthRes.status, 200);
+assert.equal(hAuthBody.require_read_auth, true);
+assert.equal(hAuthRes.headers.get("Access-Control-Allow-Origin"), "https://preview123.bangfx-quant-workspace.pages.dev");
+
+const accNoKey = await worker.fetch(new Request("https://worker.test/api/accounts"), authEnv);
+assert.equal(accNoKey.status, 401);
+const accWithKey = await worker.fetch(new Request("https://worker.test/api/accounts", {
+  headers: { "X-API-Key": authEnv.INGEST_API_KEY, Origin: "http://localhost:5173" },
+}), authEnv);
+assert.equal(accWithKey.status, 200);
+assert.equal(accWithKey.headers.get("Access-Control-Allow-Origin"), "http://localhost:5173");
+
 console.log("[WORKER SMOKE TEST PASS 100%]", q.body.summary);

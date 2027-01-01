@@ -207,12 +207,20 @@ void PopSl(int idx) {
 //+------------------------------------------------------------------+
 //| 1. Asset Unit, Exact US DST & NY Sessions via TimeGMT()          |
 //+------------------------------------------------------------------+
+ENUM_ORDER_TYPE_FILLING ResolveFillingMode(string sym)
+{
+   long fill = SymbolInfoInteger(sym, SYMBOL_FILLING_MODE);
+   if((fill & SYMBOL_FILLING_FOK) != 0) return ORDER_FILLING_FOK;
+   if((fill & SYMBOL_FILLING_IOC) != 0) return ORDER_FILLING_IOC;
+   return ORDER_FILLING_RETURN;
+}
+
 double DetectUnitSize(string sym)
 {
    string u = sym;
    StringToUpper(u);
    if(StringFind(u, "XAU") >= 0 || StringFind(u, "GOLD") >= 0) return 1.0;
-   if(StringFind(u, "NAS") >= 0 || StringFind(u, "US100") >= 0 || StringFind(u, "USTEC") >= 0 ||
+   if(StringFind(u, "NAS") >= 0 || StringFind(u, "US100") >= 0 || StringFind(u, "USTEC") >= 0 || StringFind(u, "NDX") >= 0 || StringFind(u, "TECH100") >= 0 || StringFind(u, "NQ") >= 0 ||
       StringFind(u, "SPX") >= 0 || StringFind(u, "US30") >= 0 || StringFind(u, "BTC") >= 0) return 1.0;
    if(StringFind(u, "JPY") >= 0) return 0.01;
    if(_Digits == 5 || _Digits == 4) return 0.0001;
@@ -531,7 +539,8 @@ double CalcRiskLot(double entryPrice, double slPrice)
    }
    double effCap   = GetEffectiveCapitalUSD();
    double riskUsd  = effCap * (InpRiskPercent / 100.0);
-   double tickVal  = SymbolInfoDouble(_Symbol, SYMBOL_TRADE_TICK_VALUE);
+   double tickVal  = SymbolInfoDouble(_Symbol, SYMBOL_TRADE_TICK_VALUE_LOSS);
+   if(tickVal <= 0.0) tickVal = SymbolInfoDouble(_Symbol, SYMBOL_TRADE_TICK_VALUE);
    double tickSize = SymbolInfoDouble(_Symbol, SYMBOL_TRADE_TICK_SIZE);
    double slDist   = MathAbs(entryPrice - slPrice);
    if(tickVal <= 0.0 || tickSize <= 0.0 || slDist <= 0.0)
@@ -635,7 +644,8 @@ bool IsPortfolioGuardBlocked(int dirNum, datetime barTime, double newRiskUsd)
 {
    if(!InpEnablePortGuard || InpParityCheckMode) return false;
    int totalSym = 0; double openRiskUsd = 0.0;
-   double tickVal  = SymbolInfoDouble(_Symbol, SYMBOL_TRADE_TICK_VALUE);
+   double tickVal  = SymbolInfoDouble(_Symbol, SYMBOL_TRADE_TICK_VALUE_LOSS);
+   if(tickVal <= 0.0) tickVal = SymbolInfoDouble(_Symbol, SYMBOL_TRADE_TICK_VALUE);
    double tickSize = SymbolInfoDouble(_Symbol, SYMBOL_TRADE_TICK_SIZE);
    double accEq    = MathMax(1.0, AccountInfoDouble(ACCOUNT_EQUITY));
    for(int i = PositionsTotal() - 1; i >= 0; i--)
@@ -856,7 +866,8 @@ bool ExecuteEntry(bool isBull, double slRaw, double fibTp, datetime barServerTim
    double lot = CalcRiskLot(price, sl);
    if(lot <= 0.0) return false;
 
-   double tickVal  = SymbolInfoDouble(_Symbol, SYMBOL_TRADE_TICK_VALUE);
+   double tickVal  = SymbolInfoDouble(_Symbol, SYMBOL_TRADE_TICK_VALUE_LOSS);
+   if(tickVal <= 0.0) tickVal = SymbolInfoDouble(_Symbol, SYMBOL_TRADE_TICK_VALUE);
    double tickSize = SymbolInfoDouble(_Symbol, SYMBOL_TRADE_TICK_SIZE);
    double newRiskUsd = (tickSize > 0.0 && tickVal > 0.0) ? ((risk / tickSize) * tickVal * lot) : 0.0;
    if(IsPortfolioGuardBlocked(isBull ? 1 : -1, barServerTime, newRiskUsd)) return false;
@@ -873,6 +884,8 @@ bool ExecuteEntry(bool isBull, double slRaw, double fibTp, datetime barServerTim
    req.deviation = InpSlippagePoints;
    req.magic     = InpMagicNumber;
    req.comment   = BOT_ID_STR;
+   req.type_filling = ResolveFillingMode(_Symbol);
+
 
    if(!OrderCheck(req, chk))
    {
@@ -1218,11 +1231,30 @@ int OnInit()
 {
    g_Trade.SetExpertMagicNumber(InpMagicNumber);
    g_Trade.SetDeviationInPoints(InpSlippagePoints);
+   g_Trade.SetTypeFillingBySymbol(_Symbol);
    g_UnitSize    = DetectUnitSize(_Symbol);
    g_PanelPrefix = StringFormat("BFX6_%I64u_", InpMagicNumber);
 
-   g_PeakEquity     = AccountInfoDouble(ACCOUNT_EQUITY);
-   g_DayStartEquity = g_PeakEquity;
+   double _curEq    = AccountInfoDouble(ACCOUNT_EQUITY);
+   string _gvPk     = StringFormat("BFX_EQPK_%I64d_%I64u", AccountInfoInteger(ACCOUNT_LOGIN), InpMagicNumber);
+   string _gvDy     = StringFormat("BFX_EQDY_%I64d_%I64u", AccountInfoInteger(ACCOUNT_LOGIN), InpMagicNumber);
+   string _gvDk     = StringFormat("BFX_EQDK_%I64d_%I64u", AccountInfoInteger(ACCOUNT_LOGIN), InpMagicNumber);
+   MqlDateTime _gmt0; TimeToStruct(TimeGMT(), _gmt0);
+   int _todayKey    = _gmt0.year * 10000 + _gmt0.mon * 100 + _gmt0.day;
+   if(!MQLInfoInteger(MQL_TESTER) && GlobalVariableCheck(_gvPk))
+      g_PeakEquity = MathMax(_curEq, GlobalVariableGet(_gvPk));
+   else
+      g_PeakEquity = _curEq;
+   if(!MQLInfoInteger(MQL_TESTER) && GlobalVariableCheck(_gvDk) && (int)GlobalVariableGet(_gvDk) == _todayKey && GlobalVariableCheck(_gvDy))
+      g_DayStartEquity = GlobalVariableGet(_gvDy);
+   else
+      g_DayStartEquity = _curEq;
+   if(!MQLInfoInteger(MQL_TESTER))
+   {
+      GlobalVariableSet(_gvPk, g_PeakEquity);
+      GlobalVariableSet(_gvDy, g_DayStartEquity);
+      GlobalVariableSet(_gvDk, (double)_todayKey);
+   }
    g_BotStartAlloc  = GetEffectiveCapitalUSD();
    g_BotPeakEq      = g_BotStartAlloc;
    g_BotDayStartEq  = g_BotStartAlloc;

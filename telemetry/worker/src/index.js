@@ -12,13 +12,31 @@ const RATE_WINDOW_MS = 60_000;
 const RATE_MAX_REQ = 120; // Per isolate per minute per IP
 const rateBuckets = new Map();
 
+function isOriginAllowed(origin, allowedList) {
+  if (!origin) return false;
+  if (allowedList.includes(origin)) return true;
+  // Allow localhost / 127.0.0.1 for zero-cost pre-live local testing
+  if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)) return true;
+  // Allow Cloudflare Pages preview subdomains (e.g. https://<hash>.bangfx-quant-workspace.pages.dev)
+  for (const allowed of allowedList) {
+    try {
+      const aUrl = new URL(allowed);
+      const oUrl = new URL(origin);
+      if (aUrl.protocol === oUrl.protocol && aUrl.hostname.endsWith(".pages.dev") && oUrl.hostname.endsWith("." + aUrl.hostname)) {
+        return true;
+      }
+    } catch { /* ignore */ }
+  }
+  return false;
+}
+
 function corsHeaders(env, request) {
   const configured = (env?.ALLOWED_ORIGIN || "*").trim();
   const origin = request.headers.get("Origin") || "";
   let allowOrigin = configured;
   if (configured !== "*" && origin) {
     const allowedList = configured.split(",").map((s) => s.trim()).filter(Boolean);
-    allowOrigin = allowedList.includes(origin) ? origin : allowedList[0];
+    allowOrigin = isOriginAllowed(origin, allowedList) ? origin : allowedList[0];
   }
   return {
     "Access-Control-Allow-Origin": allowOrigin,
@@ -27,6 +45,17 @@ function corsHeaders(env, request) {
     "Access-Control-Max-Age": "86400",
     "Vary": "Origin",
   };
+}
+
+function canonicalSymbol(raw) {
+  const u = String(raw ?? "").trim().toUpperCase().slice(0, 24);
+  if (!u) return "";
+  if (u.includes("XAU") || u.includes("GOLD")) return "XAUUSD";
+  if (u.includes("NAS") || u.includes("US100") || u.includes("USTEC") || u.includes("NDX") || u.includes("TECH100")) return "NAS100";
+  if (u.startsWith("EURUSD")) return "EURUSD";
+  if (u.startsWith("GBPUSD")) return "GBPUSD";
+  if (u.startsWith("USDJPY")) return "USDJPY";
+  return u;
 }
 
 function jsonResp(data, status, env, request) {
@@ -192,7 +221,7 @@ async function handleHeartbeat(request, env) {
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       ).bind(
         accountId, posId, Math.trunc(num(p.magic_number, 0)),
-        str(p.symbol, 24).toUpperCase(),
+        canonicalSymbol(p.symbol),
         String(p.direction || "BUY").toUpperCase() === "SELL" ? "SELL" : "BUY",
         num(p.volume, 0), str(p.open_time_utc, 32), num(p.open_price, 0), num(p.current_price, 0),
         num(p.sl, 0), num(p.tp, 0), num(p.floating_pnl, 0), num(p.swap, 0),
@@ -223,7 +252,7 @@ async function handleTradesIngest(request, env) {
   let validCount = 0;
   for (const t of trades) {
     const posId = str(t.position_id, 64);
-    const symbol = str(t.symbol, 24).toUpperCase();
+    const symbol = canonicalSymbol(t.symbol);
     const openTime = str(t.open_time_utc, 32);
     const closeTime = str(t.close_time_utc, 32);
     if (!posId || !symbol || !closeTime) continue;
@@ -323,7 +352,7 @@ async function handleGetTrades(request, env, url) {
   const symbol = url.searchParams.get("symbol");
   if (symbol && symbol !== "ALL") {
     where.push("ct.symbol = ?");
-    params.push(symbol.toUpperCase());
+    params.push(canonicalSymbol(symbol));
   }
   const direction = url.searchParams.get("direction");
   if (direction === "BUY" || direction === "SELL") {
@@ -404,15 +433,17 @@ export default {
     }
 
     const url = new URL(request.url);
-    const path = url.pathname.replace(/\/+$/, "") || "/";
+    const path = url.pathname.replace(/\/+/g, "/").replace(/\/+$/, "") || "/";
+    const requireReadAuth = String(env?.REQUIRE_READ_AUTH || "false").toLowerCase() === "true";
 
     try {
       if (request.method === "GET" && (path === "/" || path === "/api/health")) {
         return jsonResp({
           ok: true,
           service: "bangfx-telemetry-worker",
-          version: "1.0.0",
+          version: "1.1.0",
           metric_standard: "AVG_RR_ONLY",
+          require_read_auth: requireReadAuth,
           time_utc: nowIsoUtc(),
         }, 200, env, request);
       }
@@ -427,7 +458,7 @@ export default {
       }
 
       // Optional read authentication when REQUIRE_READ_AUTH = "true"
-      if (String(env?.REQUIRE_READ_AUTH || "false").toLowerCase() === "true") {
+      if (requireReadAuth) {
         const expectedRead = env?.READ_API_KEY || env?.INGEST_API_KEY;
         if (!isAuthorized(request, expectedRead)) {
           return jsonResp({ ok: false, error: "UNAUTHORIZED" }, 401, env, request);

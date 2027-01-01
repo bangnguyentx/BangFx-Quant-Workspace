@@ -60,7 +60,18 @@ async function apiFetch(baseUrl, path, apiKey) {
 
 export async function testWorkerConnection(workerUrl, apiKey) {
   const { data, ms } = await apiFetch(workerUrl, "/api/health", apiKey);
-  return { ok: Boolean(data?.ok), ms, service: data?.service || "worker", timeUtc: data?.time_utc || "" };
+  if (data?.require_read_auth) {
+    // Verify API key against a protected read endpoint so wrong keys fail loudly instead of false green!
+    const authCheck = await apiFetch(workerUrl, "/api/accounts", apiKey);
+    return {
+      ok: Boolean(data?.ok && authCheck.data?.ok),
+      ms: Math.max(ms, authCheck.ms),
+      service: data?.service || "worker",
+      timeUtc: data?.time_utc || "",
+      authVerified: true,
+    };
+  }
+  return { ok: Boolean(data?.ok), ms, service: data?.service || "worker", timeUtc: data?.time_utc || "", authVerified: false };
 }
 
 export async function fetchLiveTelemetry(workerUrl, apiKey) {
