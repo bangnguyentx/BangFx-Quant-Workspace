@@ -21,6 +21,9 @@ Kho lưu trữ định lượng toàn diện của **BangFx Quant Trading & MQL5
 | **`Evening_VN_MultiAsset_Pro_Indicator_And_Playbook_v3.zip`** | **Chỉ Báo Đánh Tay Phiên Tối VN (`XAUUSD` + `NAS100`)** | The Free Chart JS (PASS 100%) + TradingView Pine v5 + MT5 MQL5 (`0 iATR`) | 6 phương pháp phiên tối VN (tự chuyển US-DST `19:30/20:30 VN`), hộp Entry/SL/TP live 0% Repaint, Playbook HTML v3 kèm thống kê tháng & biểu đồ SVG thật. |
 | **`SMC_Fabio_OrderFlow_Pro_v1.zip`** | **Chỉ Báo Đánh Tay SMC Ảnh 1 × Fabio Order-Flow** | The Free Chart JS (Main Overlay + Sub-Pane CVD rời, PASS 100%) + TradingView Pine v5 (LTF 1m Delta) | MTF Bias Matrix, Causal BOS/CHoCH, OF-OB+FVG, Auto Wave Volume Profile (POC/VAH/VAL/LVN), Pre-Alert, Session-Normalized Big Bubbles, CVD & Playbook HTML 12M Audit. |
 
+### AI Chart Copilot Phiên Tối VN (1 File Tự Đủ — Dùng Cho Mọi LLM)
+- **[`BANGFX_EVENING_AI_CHART_COPILOT.md`](BANGFX_EVENING_AI_CHART_COPILOT.md):** Đúng **1 file duy nhất tự đủ 100%** (cắm trực tiếp cùng ảnh chụp điện thoại `thefreechart.com` cho Gemini, ChatGPT, Claude — từ bản Free đến Pro). Tích hợp sẵn bảng chuyển pha **DST Đông/Hè (`UTC+7`)**, bảng vi cấu trúc & **Sàn SL 12 tháng thật**, thước đo sai số lưới **`ΔY`** chống bịa pip trên nến trơn, 5 Cổng Chặn Tử Thần (Holiday Thin-Vol, `NEWS UNVERIFIED`, Pre-NY Map Only, FX Guard, Anti-Chase), khóa mặc định **`NO-TRADE`** + **Devil's Advocate (3 lý do kèo sẽ thua)**, 4-Line Pre-Flight Self-Audit và lệnh nhanh `QUICK / JSON / REVIEW / NEWS`.
+
 ---
 
 ## 2. Hệ Thống Giám Sát Live & Phân Tích (`telemetry/`)
